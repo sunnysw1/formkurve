@@ -101,7 +101,7 @@ F.netz = { lade: pid => F.geraet.js('form.netz.' + pid, null), setz: (pid, n) =>
 /* Was der Trainer sieht: Training, Kennwerte und Ampel. Nie Größe, Gewicht oder Bilder; Notizen nur, wenn erlaubt. */
 F.auszug = (S, notizen) => {
   const o = x => { const { notiz, g, ein, auf, ...r } = x; return notizen && notiz ? { ...r, notiz } : r; }, P = S.profil, m = F.maxpuls(S);
-  return { profil: { name: P.name, plan: P.plan, fall: P.fall, lauf: P.lauf, start: P.start, maxpuls: m ? m.w : null, z: P.z }, einst: { farbe: S.einst.farbe, gew: S.einst.gew, supp: S.einst.supp }, tage: Object.fromEntries(Object.entries(S.tage).map(([k, v]) => [k, o(v)])), einheiten: Object.fromEntries(Object.entries(S.einheiten).filter(([, e]) => !e.weg).map(([k, v]) => [k, o(v)])), tausch: S.tausch, tests: S.tests, erstellt: F.jetzt() };
+  return { profil: { name: P.name, plan: P.plan, fall: P.fall, lauf: P.lauf, start: P.start, maxpuls: m ? m.w : null, z: P.z }, einst: { farbe: S.einst.farbe, figur: S.einst.figur, gew: S.einst.gew, supp: S.einst.supp }, tage: Object.fromEntries(Object.entries(S.tage).map(([k, v]) => [k, o(v)])), einheiten: Object.fromEntries(Object.entries(S.einheiten).filter(([, e]) => !e.weg).map(([k, v]) => [k, o(v)])), tausch: S.tausch, tests: S.tests, erstellt: F.jetzt() };
 };
 /* gibt den zusammengeführten Stand zurück; ändert nichts am Gerät */
 let auszugAlt = {};

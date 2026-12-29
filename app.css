@@ -354,3 +354,13 @@ details[open]>summary.textknopf::before{transform:rotate(45deg)}
 
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @media(max-width:350px){.chip{padding:4px 8px;font-size:13px}.puls .reihe.weit{flex-wrap:wrap}.tab{font-size:14px}.tab th{white-space:normal;font-size:12.9px}#seite .karte{padding:14px}#seite .rutsche{margin:0 -16px}h1{font-size:26px}.wtab{grid-template-columns:70px repeat(7,1fr);gap:3px}.heute .bild .text h2{font-size:22px}}
+
+/* Figur wählen. Bilder zeigen sich erst, wenn das Trikot die richtige Farbe hat. */
+img[data-roh]{opacity:0}
+.figuren{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:4px}
+.figuren button{position:relative;border:2px solid transparent;border-radius:24px;padding:8px 0 0;background:linear-gradient(165deg,var(--k1),var(--k2)) border-box;color:#2B2330;overflow:hidden;display:grid;justify-items:center;font-weight:660;font-size:15px;text-align:center}
+.figuren img{width:100%;height:132px;object-fit:contain;object-position:50% 100%;display:block}
+.figuren span{width:100%;padding:9px 6px 10px;background:rgba(255,255,255,.72);z-index:1}
+.figuren button[aria-pressed=true]{border-color:var(--a);box-shadow:0 0 0 3px var(--as)}
+:root[data-modus=dunkel] .figuren button{background:linear-gradient(165deg,var(--d1),var(--d3)) border-box;color:var(--tinte)}
+:root[data-modus=dunkel] .figuren span{background:rgba(255,255,255,.08)}

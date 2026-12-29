@@ -3,10 +3,10 @@
 'use strict';
 const F = globalThis.F, A = F.A, { $, $$ } = F.form, auf = F.auf;
 
-F.STAND = 'Probeversion 2 vom 29.12.2026';
+F.STAND = 'Probeversion 3 vom 29.12.2026';
 /* ---------- Gestaltung ---------- */
 F.thema = () => {
-  const E = A.S ? A.S.einst : { farbe: 'rosa', modus: 'hell' }, r = document.documentElement; r.dataset.farbe = F.FARBEN[E.farbe] ? E.farbe : 'rosa'; r.dataset.modus = E.modus === 'dunkel' ? 'dunkel' : 'hell';
+  const E = A.S ? A.S.einst : { farbe: 'rosa', modus: 'hell' }, r = document.documentElement; r.dataset.farbe = F.FARBEN[E.farbe] ? E.farbe : 'rosa'; r.dataset.modus = E.modus === 'dunkel' ? 'dunkel' : 'hell'; F.umkleiden();
   const m = $('meta[name=theme-color]'); if (m) m.content = getComputedStyle(r).getPropertyValue('--b1').trim();
 };
 
@@ -64,12 +64,12 @@ const neuesBeispiel = () => { const alt = A.S; A.S = F.beispiel(alt.profil.plan,
 /* Offline-Dienst: nur in der eigenständigen App. Neue Fassungen werden angeboten, nie mitten im Training geladen. */
 const dienst = () => {
   if (!F.eigenstaendig || !('serviceWorker' in navigator) || !$('link[rel=manifest]')) return; const D = navigator.serviceWorker, war = !!D.controller; let neu = false;
-  const biete = w => F.meldung('Neue Fassung ist da', 'Laden', () => { neu = true; w.postMessage('los'); });
+  const biete = w => F.meldung('Neue Fassung ist da', 'Laden', () => { neu = true; w.postMessage('los'); }, 25000);
   D.register('sw.js').then(r => { if (r.waiting && D.controller) biete(r.waiting); r.addEventListener('updatefound', () => { const w = r.installing; w && w.addEventListener('statechange', () => { if (w.state === 'installed' && D.controller) biete(w); }); }); document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); }); }).catch(() => {});
   D.addEventListener('controllerchange', () => { if (war && neu) location.reload(); }); D.ready.then(() => setTimeout(vorrat, 5000)).catch(() => {});
 };
 /* Bewegungsbilder des eigenen Plans nach und nach holen, damit sie auch im Keller ohne Netz laufen */
-const vorrat = async () => { const c = navigator.connection; if (!A.S || (c && c.saveData) || !navigator.onLine) return; const v = '_' + F.variante(A.S); for (const k of Object.keys(F.BILD)) if (k.endsWith(v)) { try { await fetch('bilder/ue/' + k + '.webp'); } catch (e) { return; } await new Promise(r => setTimeout(r, 120)); } };
+const vorrat = async () => { const c = navigator.connection; if (!A.S || (c && c.saveData) || !navigator.onLine) return; const v = F.variante(A.S), l = [...Object.keys(F.SCHLEIFE), ...Object.keys(F.UEB[A.S.profil.plan]).filter(k => F.BILD[k]).map(k => 'ue/' + k)]; for (const k of l) { try { await fetch(`bilder/${k}_${v}.webp`); } catch (e) { return; } await new Promise(r => setTimeout(r, 120)); } };
 /* In Claude lädt eine neue Fassung offene Seiten neu: angefangene Eingaben kommen danach wieder */
 const merken = () => {
   const l = F.stapel[F.stapel.length - 1], o = { tab: A.tab }; if (!F.geraet.fest() && A.S && !A.nur) { const { freigabe, ...r } = A.S; Object.assign(o, { S: r, pid: A.pid, profile: F.geraet.profile() }); }

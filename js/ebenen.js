@@ -63,9 +63,9 @@ F.neu = F.neuAlles = () => { F.zeige(); stapel.slice().forEach(l => { if (!l.o.w
 
 /* ---------- Meldung ---------- */
 let mz = 0;
-F.meldung = (t, knopf, f) => {
+F.meldung = (t, knopf, f, dauer) => {
   const m = $('#meldung'); clearTimeout(mz); m.innerHTML = `<span>${F.esc(t)}</span>${knopf ? `<button type="button">${F.esc(knopf)}</button>` : ''}`; m.classList.add('da');
-  if (knopf) m.querySelector('button').onclick = () => { m.classList.remove('da'); f(); }; mz = setTimeout(() => m.classList.remove('da'), knopf ? 6500 : 2800);
+  if (knopf) m.querySelector('button').onclick = () => { m.classList.remove('da'); f(); }; mz = setTimeout(() => m.classList.remove('da'), dauer || (knopf ? 6500 : 2800));
 };
 
 /* ---------- Tippen und Eingaben ---------- */

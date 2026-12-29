@@ -94,14 +94,17 @@ F.legendeArten = (S, a) => `<div class="legende">${a.map(k => `<span><i class="p
 const laden = {}; F.fig = { a: new Set() };
 const hole = u => laden[u] || (laden[u] = new Promise((ja, nein) => { const i = new Image(); i.onload = () => (i.decode ? i.decode().catch(() => {}) : Promise.resolve()).then(() => ja(i)); i.onerror = () => { delete laden[u]; nein(new Error(u)); }; i.src = u; }));
 F.bildVorladen = u => hole(u).catch(() => {});
-F.variante = S => S && S.profil.plan === 'schulter' ? 'b' : 'a';
+/* Zellen eines Bildbogens in der aktuellen Trikotfarbe. Gefärbte Zellen bleiben, bis die Figur geht. */
+const bogen = (b, m) => { let f = '', l = []; return { neu() { const t = F.trikot(); if (t === f) return false; this.weg(); f = t; return true; }, male(c, n, x, y, w, h) { const sx = n % m.c * m.w, sy = Math.floor(n / m.c) * m.h; if (f) c.drawImage(l[n] || (l[n] = F.gefaerbt(b, sx, sy, m.w, m.h, f)), x, y, w, h); else c.drawImage(b, sx, sy, m.w, m.h, x, y, w, h); }, weg() { l.forEach(c => { c.width = c.height = 0; }); l = []; } }; };
 class Figur {
-  constructor(cv, u, m, segs, o = {}) { Object.assign(this, { cv, m, segs, o, i: 0, seite: 0, laeuft: false, will: false }); cv.width = m.w; cv.height = m.h; this.c = cv.getContext('2d'); F.fig.a.add(this); hole(u).then(b => { if (this.tot) return; this.b = b; this.male(o.start || 0); cv.classList.add('da'); if (this.will) this.los(); }).catch(() => { cv.closest('.bild,.buehne3,.buehne')?.classList.add('ohne'); }); }
-  zelle(n, a) { const { w, h, c } = this.m; this.c.globalAlpha = a; this.c.drawImage(this.b, n % c * w, Math.floor(n / c) * h, w, h, 0, 0, w, h); }
+  constructor(cv, u, m, segs, o = {}) { Object.assign(this, { cv, m, segs, o, i: 0, seite: 0, laeuft: false, will: false }); cv.width = m.w; cv.height = m.h; this.c = cv.getContext('2d'); F.fig.a.add(this); if (o.schatten) hole(o.schatten).then(b => { this.s = b; this.key = null; if (!this.laeuft && !this.tot) this.male(this.p || 0); }).catch(() => {}); hole(u).then(b => { if (this.tot) return; this.b = bogen(b, m); this.male(o.start || 0); cv.classList.add('da'); if (this.will) this.los(); }).catch(() => { cv.closest('.bild,.buehne3,.buehne')?.classList.add('ohne'); }); }
+  zelle(n, a) { this.c.globalAlpha = a; this.b.male(this.c, n, 0, 0, this.m.w, this.m.h); }
+  boden(n, a) { const { w, h, c } = this.m, k = w / 8, l = h / 8; this.c.globalAlpha = a; this.c.drawImage(this.s, n % c * k, Math.floor(n / c) * l, k, l, 0, 0, w, h); }
   male(p) {
-    if (!this.b) return; const { n, k } = this.m, s = this.o.schleife, x = s ? ((p % 1) + 1) % 1 * n : F.klemm(p, 0, 1) * (k - 1), a = Math.floor(x + 1e-6), f = x - a, id = j => s ? j % n : this.seite && j > 0 && n > k ? k - 1 + j : j, c = this.c, w = s ? this.o.misch : 1, g = w ? F.klemm((f - 1 + w) / w, 0, 1) : f > .5 ? 1 : 0, m = g > .02 && (s || a < k - 1);
+    this.p = p; if (!this.b) return; if (this.b.neu()) this.key = null; const { n, k } = this.m, s = this.o.schleife, x = s ? ((p % 1) + 1) % 1 * n : F.klemm(p, 0, 1) * (k - 1), a = Math.floor(x + 1e-6), f = x - a, id = j => s ? j % n : this.seite && j > 0 && n > k ? k - 1 + j : j, c = this.c, w = s ? this.o.misch : 1, g = w ? F.klemm((f - 1 + w) / w, 0, 1) : f > .5 ? 1 : 0, m = g > .02 && (s || a < k - 1);
     const key = id(a) + (m ? Math.round(g * 40) / 41 : 0); if (key === this.key) return; this.key = key;
     c.globalCompositeOperation = 'copy'; if (m && g > .98) this.zelle(id(a + 1), 1); else { this.zelle(id(a), m ? 1 - g : 1); if (m) { c.globalCompositeOperation = 'lighter'; this.zelle(id(a + 1), g); } }
+    if (this.s) { c.globalCompositeOperation = 'destination-over'; const v = m ? g > .98 ? 1 : g : 0; if (v < 1) this.boden(id(a), 1 - v); if (v > 0) this.boden(id(a + 1), v); }
     c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
   }
   los() { this.will = true; if (!this.b || this.laeuft || F.still()) return; this.laeuft = true; this.t0 = performance.now(); const go = t => { if (!this.laeuft) return; if (!this.cv.isConnected) { this.ende(); return; } this.schritt(t); this.r = requestAnimationFrame(go); }; this.r = requestAnimationFrame(go); }
@@ -114,16 +117,16 @@ class Figur {
     if (e > 1.5 * s.d) { this.t0 = t; e = 0; }
     const u = s.d ? e / s.d : 1, z = s.x ? 1 - Math.pow(1 - u, 2.2) : u < .5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2; this.male(s.a + (s.b - s.a) * z); this.o.takt && this.o.takt(s.n, u);
   }
-  ende() { this.halt(); this.tot = true; F.fig.a.delete(this); }
+  ende() { this.halt(); this.tot = true; if (this.b) this.b.weg(); F.fig.a.delete(this); }
 }
 document.addEventListener('visibilitychange', () => F.figurenOrdnen());
-F.schleife = (cv, art, v) => { const n = { gehen: 'geh', laufen: 'lauf', rad: 'rad', schwimmen: 'schwimm' }[art] + '_' + v, m = F.SCHLEIFE[n]; return m ? new Figur(cv, 'bilder/' + n + '.webp', m, null, { schleife: m.s, misch: { laufen: 0, rad: .3, gehen: .25 }[art] ?? 1 }) : null; };
+F.schleife = (cv, art, v) => { const n = { gehen: 'geh', laufen: 'lauf', rad: 'rad', schwimmen: 'schwimm' }[art], m = F.SCHLEIFE[n]; return m ? new Figur(cv, `bilder/${n}_${v}.webp`, m, null, { schatten: `bilder/${n}_s.webp`, schleife: m.s, misch: { laufen: 0, rad: .3, gehen: .25 }[art] ?? 1 }) : null; };
 /* Tempo "1-0-2-0" als Bewegungsphasen */
 F.phasen = (U, tempo) => {
   let v, x = false; if (tempo && /^[X\d]-\d-\d-\d$/.test(tempo)) { const q = tempo.split('-'); x = q[0] === 'X'; v = q.map((c, i) => c === 'X' ? .6 : +c || (i % 2 ? .22 : 0)); } else v = U.td || [1, .3, 1.4, .3];
   const s = [{ a: 0, b: 1, d: v[0], n: 0, x }, { a: 1, b: 1, d: v[1], n: 1 }, { a: 1, b: 0, d: v[2], n: 2 }, { a: 0, b: 0, d: v[3], n: 3 }]; return U.ab ? [s[2], s[3], s[0], s[1]] : s;
 };
-F.uebfigur = (cv, S, k, tempo, takt) => { const v = F.variante(S), m = F.BILD[k + '_' + v], U = F.UEB[S.profil.plan][k]; return m ? new Figur(cv, `bilder/ue/${k}_${v}.webp`, m, F.phasen(U, tempo), { start: U.ab ? 1 : 0, takt }) : null; };
+F.uebfigur = (cv, S, k, tempo, takt) => { const v = F.variante(S), m = F.BILD[k], U = F.UEB[S.profil.plan][k]; return m ? new Figur(cv, `bilder/ue/${k}_${v}.webp`, m, F.phasen(U, tempo), { schatten: `bilder/ue/${k}_s.webp`, start: U.ab ? 1 : 0, takt }) : null; };
 
 /* ---------- Bildfläche einer Sportart: eigenes Foto oder Figur ---------- */
 const STARK = { haupt: 'goblet', zusatz: 'row2', erhalt: 'thrust', aktiv: 'bridge', entlastet: 'curl' };
@@ -131,30 +134,30 @@ F.bild = (S, pid, art, o = {}) => {
   const e = F.eigen.url(pid, art === 'gehen' || art === 'ruhe' ? 'erholung' : art), v = F.variante(S), a = art === 'ruhe' ? '' : ` data-figur="${art}"`;
   if (e) return `<img class="foto" src="${e}" alt="">`;
   if (art === 'schwimmen') return `<canvas class="wasser" data-wasser${o.ruhig ? ' data-ruhig' : ''}${o.tief ? ' data-tief' : ''} aria-hidden="true"></canvas>`;
-  if (art === 'kraft') { const k = STARK[o.k] || 'goblet'; return o.ruhig ? `<img class="figur" src="bilder/ue/${k}_${v}_t.webp" alt="" loading="lazy">` : `<canvas class="figur" data-ueb="${k}" aria-hidden="true"></canvas>`; }
-  if (art === 'ruhe') return `<img class="figur" src="bilder/ro_${v}.webp" alt="">`;
-  if (F.SCHLEIFE[{ gehen: 'geh', laufen: 'lauf', rad: 'rad' }[art] + '_' + v]) return o.ruhig ? `<img class="figur" src="bilder/${art}_${v}_t.webp" alt="" loading="lazy">` : `<canvas class="figur"${a} aria-hidden="true"></canvas>`;
+  if (art === 'kraft') { const k = STARK[o.k] || 'goblet'; return o.ruhig ? F.figurbild(`bilder/ue/${k}_${v}_t.webp`, 'class="figur" loading="lazy"') : `<canvas class="figur" data-ueb="${k}" aria-hidden="true"></canvas>`; }
+  if (art === 'ruhe') return F.figurbild(`bilder/ro_${v}.webp`, 'class="figur"');
+  if (F.SCHLEIFE[{ gehen: 'geh', laufen: 'lauf', rad: 'rad' }[art]]) return o.ruhig ? F.figurbild(`bilder/${art}_${v}_t.webp`, 'class="figur" loading="lazy"') : `<canvas class="figur"${a} aria-hidden="true"></canvas>`;
   return '';
 };
 F.kleinbild = (S, pid, art, k) => {
   const e = F.eigen.url(pid, art === 'gehen' || art === 'ruhe' ? 'erholung' : art), v = F.variante(S); if (e) return `<img class="foto" src="${e}" alt="">`;
-  const q = art === 'kraft' ? `bilder/ue/${STARK[k] || 'goblet'}_${v}_t.webp` : art === 'ruhe' ? `bilder/ro_${v}.webp` : ['rad', 'laufen', 'schwimmen', 'gehen'].includes(art) ? `bilder/${art}_${v}_t.webp` : ''; return q ? `<img src="${q}" alt="" loading="lazy">` : F.ic(art);
+  const q = art === 'kraft' ? `bilder/ue/${STARK[k] || 'goblet'}_${v}_t.webp` : art === 'ruhe' ? `bilder/ro_${v}.webp` : ['rad', 'laufen', 'schwimmen', 'gehen'].includes(art) ? `bilder/${art}_${v}_t.webp` : ''; return q ? F.figurbild(q, 'loading="lazy"') : F.ic(art);
 };
 /* Schwimmerin mit gezeichnetem Wasser */
 const wasser = (cv, S) => {
-  const v = F.variante(S), m = F.SCHLEIFE['schwimm_' + v], ruhig = 'ruhig' in cv.dataset; let r = 0, w = 0, h = 0; const d = Math.min(2, devicePixelRatio || 1), c = cv.getContext('2d');
-  const o = { tot: false, war: false, laeuft: false, cv, halt() { cancelAnimationFrame(r); this.laeuft = false; }, los() { if (this.laeuft || ruhig || !bild || F.still()) return; this.laeuft = true; r = requestAnimationFrame(go); }, ende() { this.halt(); this.tot = true; F.fig.a.delete(this); } };
+  const v = F.variante(S), m = F.SCHLEIFE.schwimm, ruhig = 'ruhig' in cv.dataset; let r = 0, w = 0, h = 0; const d = Math.min(2, devicePixelRatio || 1), c = cv.getContext('2d');
+  const o = { tot: false, war: false, laeuft: false, cv, halt() { cancelAnimationFrame(r); this.laeuft = false; }, los() { if (this.laeuft || ruhig || !bild || F.still()) return; this.laeuft = true; r = requestAnimationFrame(go); }, ende() { this.halt(); this.tot = true; if (bild) bild.weg(); F.fig.a.delete(this); } };
   const welle = (y, a, l, s, t, f) => { c.beginPath(); c.moveTo(0, h); for (let x = 0; x <= w; x += 6 * d) c.lineTo(x, y + Math.sin(x / (l * d) + t * s) * a * d + Math.sin(x / (l * .43 * d) - t * s * 1.3) * a * .35 * d); c.lineTo(w, h); c.closePath(); c.fillStyle = f; c.fill(); };
   const male = (b, t) => {
     const W = Math.round(cv.clientWidth * d), H = Math.round(cv.clientHeight * d); if (!W || !H) return; if (W !== w || H !== h) { cv.width = w = W; cv.height = h = H; }
     const dk = document.documentElement.dataset.modus === 'dunkel', y = h * ('tief' in cv.dataset ? .67 : .54), bb = Math.min(w * (w > 520 * d ? .62 : .80), h * 1.95), bh = bb * m.h / m.w, x0 = w - bb * .985; c.clearRect(0, 0, w, h);
     const g = c.createLinearGradient(0, y, 0, h); if (dk) { g.addColorStop(0, 'rgba(96,160,224,.55)'); g.addColorStop(1, 'rgba(38,92,150,.85)'); } else { g.addColorStop(0, 'rgba(150,199,238,.80)'); g.addColorStop(1, 'rgba(84,146,205,.92)'); }
     welle(y - 7 * d, 2.6, 46, .9, t, dk ? 'rgba(120,180,235,.30)' : 'rgba(178,214,244,.75)'); welle(y, 2.4, 38, 1.2, t, g);
-    const p = t / m.s % 1 * m.n, i = Math.floor(p), f = p - i, z = (n, al) => { c.globalAlpha = al; c.drawImage(b, n % m.n % m.c * m.w, Math.floor(n % m.n / m.c) * m.h, m.w, m.h, x0, y - bh * .335, bb, bh); }; z(i, 1); if (f > .04 && !ruhig) z(i + 1, f); c.globalAlpha = 1;
+    const p = t / m.s % 1 * m.n, i = Math.floor(p), f = p - i, z = (n, al) => { c.globalAlpha = al; b.male(c, n % m.n, x0, y - bh * .335, bb, bh); }; b.neu(); z(i, 1); if (f > .66 && !ruhig) z(i + 1, (f - .66) / .34); c.globalAlpha = 1;
     welle(y + bh * .13, 2.2, 52, 1.5, t, dk ? 'rgba(60,120,180,.26)' : 'rgba(96,160,220,.24)'); welle(y + bh * .46, 2.4, 60, 1.1, t, dk ? 'rgba(30,80,130,.30)' : 'rgba(70,134,198,.26)');
   };
   let bild = null, vor = 0; const go = t => { if (!o.laeuft) return; if (!cv.isConnected) { o.ende(); return; } if (t - vor > 30) { vor = t; male(bild, t / 1000); } r = requestAnimationFrame(go); };
-  hole('bilder/schwimm_' + v + '.webp').then(b => { if (o.tot) return; bild = b; male(b, .6); F.figurenOrdnen(); }).catch(() => {}); F.fig.a.add(o); return o;
+  hole('bilder/schwimm_' + v + '.webp').then(b => { if (o.tot) return; bild = bogen(b, m); male(bild, .6); F.figurenOrdnen(); }).catch(() => {}); F.fig.a.add(o); return o;
 };
 /* Alle Bilder, Diagramme und Figuren in einem Bereich zum Leben erwecken */
 F.beleben = (r, S) => {
