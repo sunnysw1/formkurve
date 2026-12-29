@@ -259,7 +259,7 @@ body.mitlauf{--unten:calc(158px + env(safe-area-inset-bottom,0px))}
 .farben{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;justify-items:center}
 .farben button{width:min(46px,100%);aspect-ratio:1;border-radius:50%;background:linear-gradient(135deg,var(--f2),var(--f1));box-shadow:0 0 0 3px var(--fest),0 4px 12px rgba(60,20,40,.18)}
 .farben button[aria-pressed=true]{box-shadow:0 0 0 3px var(--fest),0 0 0 6px var(--tinte)}
-.schritte{display:flex;gap:6px;justify-content:center}.schritte i{width:26px;height:6px;border-radius:9px;background:var(--spur)}.schritte i.an{background:var(--a)}
+.etappen{display:flex;gap:6px;justify-content:center}.etappen i{width:26px;height:6px;border-radius:9px;background:var(--spur)}.etappen i.an{background:var(--a)}
 
 /* ---------- Live ---------- */
 .live .innen{max-width:560px;min-height:100%;grid-template-rows:auto auto 1fr auto;gap:14px}

@@ -1,27 +1,28 @@
 /* Garmin: holt die eigenen Werte von selbst, mit dem offiziellen Schlüssel aus Garmin Connect (Personal API, nur lesen).
-   Der Schlüssel bleibt auf diesem Gerät. Er kommt nie in die Sicherung, nie in den Abgleich und nie zum Trainer. */
+   Garmin antwortet Web-Apps nicht direkt. Der Abruf läuft deshalb über die eigene Brücke (server/worker.js), die nur durchreicht und nichts aufhebt.
+   Gespeichert wird der Schlüssel nur auf diesem Gerät. Er kommt nie in die Sicherung, nie in den Abgleich und nie zum Trainer. */
 (() => {
 'use strict';
 const F = globalThis.F, { esc, z, ic } = F, A = F.A, auf = F.auf, { $ } = F.form, { titel } = F.teile, { kopf } = F.kopfzeilen;
-const BASIS = 'https://personal.connectapi.garmin.com', TOKEN = '/personalapitoken-service/personal-api/personal-api-key/token', SEITE = 'https://connect.garmin.com/app/settings/personalApiToken';
+const TOKEN = '/personalapitoken-service/personal-api/personal-api-key/token', SEITE = 'https://connect.garmin.com/app/settings/personalApiToken';
 const G = F.garmin = { laeuft: false, text: '' };
 const ort = pid => 'form.garmin.' + pid;
 G.lade = (pid = A.pid) => pid ? F.geraet.js(ort(pid), null) : null;
 G.setz = (o, pid = A.pid) => { if (!pid) return; if (!o) { F.geraet.weg(ort(pid)); return; } F.geraet.leg(ort(pid), JSON.stringify({ ...(G.lade(pid) || {}), ...o })); };
 G.an = () => { const g = G.lade(); return !!(g && g.k); };
+/* Ohne eigene Brücke gibt es keinen Abruf */
+const basis = () => globalThis.FORM_SERVER ? String(globalThis.FORM_SERVER).replace(/\/+$/, '') + '/garmin' : '';
+G.geht = () => !!basis();
 
 /* ---------- Abruf ---------- */
 class Halt extends Error { constructor(art, text) { super(text); this.art = art; } }
 G.Halt = Halt;
 const TEXT = {
-  netz: 'Gerade kein Internet.', sperre: 'Garmin lässt den Abruf direkt aus dem Browser nicht zu. Dafür brauchen wir den eigenen Speicher im Netz.', schluessel: 'Garmin nimmt den Schlüssel nicht an. Ist er abgelaufen oder unvollständig kopiert?', pause: 'Garmin bremst gerade. Ich versuche es später noch einmal.'
+  netz: 'Gerade kein Internet.', sperre: 'Die Brücke zu Garmin antwortet gerade nicht. Ich versuche es später noch einmal.', schluessel: 'Garmin nimmt den Schlüssel nicht an. Ist er abgelaufen oder unvollständig kopiert?', pause: 'Garmin bremst gerade. Ich versuche es später noch einmal.'
 };
 const frist = (p, ms) => { let u; return Promise.race([p, new Promise((_, n) => { u = setTimeout(() => n(new Halt('netz', 'Garmin antwortet gerade nicht.')), ms); })]).finally(() => clearTimeout(u)); };
-const wege = () => { const g = G.lade() || {}, s = globalThis.FORM_SERVER ? [['server', String(globalThis.FORM_SERVER).replace(/\/+$/, '') + '/garmin']] : [], d = [['direkt', BASIS]]; return g.weg === 'server' ? s : g.weg === 'direkt' ? d : [...d, ...s]; };
 const ruf = async (pfad, recht, post) => {
-  let r = null, gut = null; for (const [weg, b] of wege()) { try { r = await frist(fetch(b + pfad, { method: post ? 'POST' : 'GET', headers: { Authorization: recht }, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' }), 25000); gut = weg; break; } catch (e) { if (e instanceof Halt) throw e; } }
-  if (!r) throw new Halt(navigator.onLine === false ? 'netz' : 'sperre', navigator.onLine === false ? TEXT.netz : TEXT.sperre);
-  if ((G.lade() || {}).weg !== gut && G.an()) G.setz({ weg: gut });
+  let r = null; try { r = await frist(fetch(basis() + pfad, { method: post ? 'POST' : 'GET', headers: { Authorization: recht }, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' }), 25000); } catch (e) { if (e instanceof Halt) throw e; const weg = navigator.onLine === false; throw new Halt(weg ? 'netz' : 'sperre', weg ? TEXT.netz : TEXT.sperre); }
   if (r.status === 401 || r.status === 403) throw new Halt('schluessel', TEXT.schluessel); if (r.status === 429) throw new Halt('pause', TEXT.pause);
   if (r.status === 204 || r.status === 404) return null; if (!r.ok) throw new Halt('fehler', 'Garmin meldet Fehler ' + r.status + '.'); return r;
 };
@@ -86,21 +87,22 @@ G.holen = async laut => {
 };
 /* Von selbst: beim Öffnen, wenn die App wieder nach vorn kommt und alle 15 Minuten, solange sie offen ist */
 let uhr = 0; const RUHE = 9e5;
-G.anstossen = (ms = 1500) => { clearTimeout(uhr); uhr = setTimeout(() => { const g = G.lade(); if (!g || !g.k || document.hidden) return; const zuletzt = Math.max(g.letzte || 0, g.letzterVersuch || 0), warte = ['schluessel', 'sperre'].includes(g.fart) && g.fehler ? 216e5 : RUHE; if (F.jetzt() - zuletzt > warte) G.holen(false); }, ms); };
+G.anstossen = (ms = 1500) => { clearTimeout(uhr); uhr = setTimeout(() => { const g = G.lade(); if (!g || !g.k || !G.geht() || document.hidden) return; const zuletzt = Math.max(g.letzte || 0, g.letzterVersuch || 0), warte = ['schluessel', 'sperre'].includes(g.fart) && g.fehler ? 216e5 : RUHE; if (F.jetzt() - zuletzt > warte) G.holen(false); }, ms); };
 document.addEventListener('visibilitychange', () => { if (!document.hidden) G.anstossen(900); }); addEventListener('online', () => G.anstossen(1500)); setInterval(() => { if (!document.hidden) G.anstossen(0); }, 6e4);
 
 /* ---------- Blatt ---------- */
 const wann = t => { const d = F.iso(new Date(t)); return (d === F.heute() ? 'heute' : 'am ' + F.dkurz(d)) + ' um ' + F.hm(t); };
-G.kurz = () => { const g = G.lade(); return !g || !g.k ? 'Schlaf, HFV, Stress und Puls von selbst holen' : G.laeuft ? 'Holt gerade neue Werte …' : g.fehler ? 'Hakt: ' + g.fehler : g.letzte ? 'Zuletzt ' + wann(g.letzte) : 'Verbunden'; };
+G.kurz = () => { const g = G.lade(); return !G.geht() ? 'Aktivitäten aus einer Datei einlesen' : !g || !g.k ? 'Schlaf, HFV, Stress und Puls von selbst holen' : G.laeuft ? 'Holt gerade neue Werte …' : g.fehler ? 'Hakt: ' + g.fehler : g.letzte ? 'Zuletzt ' + wann(g.letzte) : 'Verbunden'; };
 const liste = L => `<ol class="schritte">${L.map(t => `<li><span>${t}</span></li>`).join('')}</ol>`;
 const einzeln = `<button type="button" class="textknopf" data-a="garmin" style="justify-self:center">Einzelne Datei einlesen</button>`;
 const inhalt = () => {
   const g = G.lade();
   if (!F.eigenstaendig) return `${kopf('Garmin')}<p>Hier in Claude ist der Weg zu Garmin gesperrt. In der eigenen App holst du an dieser Stelle Schlaf, HFV, Stress, Body Battery und den Puls über den Tag.</p><button type="button" class="taste zweit" data-a="garmin">Einzelne Datei einlesen</button>`;
   if (A.S.demo) return `${kopf('Garmin')}<p>Mit den Beispieldaten geht das nicht. Leg zuerst dein eigenes Profil an.</p>`;
+  if (!G.geht()) return `${kopf('Garmin')}<p>Garmin gibt Werte nicht direkt an Web-Apps heraus. Von selbst kommen sie, sobald die eigene Brücke im Netz eingeschaltet ist. Sie ist vorbereitet, aber noch nicht aktiv.</p><h2 style="padding-top:6px">Das geht schon jetzt</h2><div class="karte"><div class="liste"><button type="button" class="zeile" data-a="pulsBlatt"><span class="rund" style="width:40px;height:40px;background:var(--as);color:var(--at);border:0">${ic('herz', 'k')}</span><span class="haupt"><b>Puls live</b><small>Direkt von der Uhr, während des Trainings</small></span>${ic('weiter', 'k leise')}</button><button type="button" class="zeile" data-a="garmin"><span class="rund" style="width:40px;height:40px;background:var(--as);color:var(--at);border:0">${ic('datei', 'k')}</span><span class="haupt"><b>Einzelne Datei einlesen</b><small>Eine Aktivität aus Garmin Connect, mit Pulskurve</small></span>${ic('weiter', 'k leise')}</button></div></div>`;
   if (G.laeuft && (!g || !g.letzte)) return `${kopf('Garmin')}<div class="karte stapel mitte" role="status"><span class="schlaegt laut">${ic('uhr')}</span><p class="fett">Ich hole deine letzten vier Wochen …</p><p class="klein leise">Das dauert ungefähr eine halbe Minute.</p></div>`;
   if (g && g.k) return `${kopf('Garmin')}<div class="karte stapel"><div class="reihe">${ic(g.fehler ? 'achtung' : 'ok')}<span class="waechst"><b class="fett">${g.fehler ? 'Der Abruf hakt' : G.laeuft ? 'Hole neue Werte …' : 'Verbunden'}</b><br><small class="leise klein">${g.fehler ? esc(g.fehler) : g.letzte ? 'Zuletzt geholt ' + wann(g.letzte) : ''}</small></span></div>${g.luecken && g.luecken.length && !g.fehler ? `<p class="klein leise">Nicht bekommen: ${esc(g.luecken.join(', '))}. Nicht jede Uhr misst alles.</p>` : ''}</div><p class="klein leise">Die App holt neue Werte beim Öffnen und alle 15 Minuten, solange sie offen ist. Vorher muss deine Uhr mit Garmin Connect abgeglichen sein. Was du selbst einträgst, bleibt stehen.</p>${g.fart === 'schluessel' && g.fehler ? eingabe('Neuen Schlüssel einfügen') : `<button type="button" class="taste" data-a="garminJetzt" ${G.laeuft ? 'disabled' : ''}>Jetzt holen</button>`}<button type="button" class="taste zweit" data-a="garminAus">Trennen</button>${einzeln}`;
-  return `${kopf('Garmin verbinden')}<p>Einmal einrichten, danach kommen Schlaf, HFV, Stress, Body Battery, Puls und Aktivitäten von selbst.</p><div class="karte stapel">${liste(['Öffne Garmin Connect im Browser und melde dich an.', 'Tippe auf „Create Key“ und wähle ein Jahr.', 'Kopiere den Schlüssel sofort. Garmin zeigt ihn nur einmal.', 'Füge ihn hier ein.'])}<a class="taste zweit" href="${SEITE}" target="_blank" rel="noopener noreferrer">Garmin Connect öffnen</a></div>${eingabe('Schlüssel')}<p class="hinweis">${ic('schloss')}<span>Der Schlüssel darf nur lesen und bleibt auf diesem Gerät. Garmin erlaubt ihn nur für die eigenen Daten. Löschen kannst du ihn jederzeit in Garmin Connect.</span></p>${einzeln}`;
+  return `${kopf('Garmin verbinden')}<p>Einmal einrichten, danach kommen Schlaf, HFV, Stress, Body Battery, Puls und Aktivitäten von selbst.</p><div class="karte stapel">${liste(['Öffne Garmin Connect im Browser und melde dich an.', 'Tippe auf „Create Key“ und wähle ein Jahr.', 'Kopiere den Schlüssel sofort. Garmin zeigt ihn nur einmal.', 'Füge ihn hier ein.'])}<a class="taste zweit" href="${SEITE}" target="_blank" rel="noopener noreferrer">Garmin Connect öffnen</a></div>${eingabe('Schlüssel')}<p class="hinweis">${ic('schloss')}<span>Der Schlüssel darf nur lesen und wird nur auf diesem Gerät gespeichert. Garmin erlaubt ihn nur für die eigenen Daten. Löschen kannst du ihn jederzeit in Garmin Connect.</span></p>${einzeln}`;
 };
 const eingabe = n => `<div class="karte stapel"><label class="feld"><span>${n}</span><input id="g-k" type="password" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="4000"></label><p class="klein" id="g-f" role="alert" style="color:var(--rot-t)" hidden></p><button type="button" class="taste" data-a="garminAn">Verbinden</button></div>`;
 let blatt = null;

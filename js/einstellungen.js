@@ -22,7 +22,7 @@ F.akt.demoEnde = () => { F.eigen.alleWeg('beispiel'); F.geraet.loeschen('beispie
 
 /* ================= PROFIL ANLEGEN ================= */
 let N = null;
-const schritte = n => `<div class="schritte" role="img" aria-label="Schritt ${n + 1} von 4">${[0, 1, 2, 3].map(i => `<i class="${i <= n ? 'an' : ''}"></i>`).join('')}</div>`;
+const schritte = n => `<div class="etappen" role="img" aria-label="Schritt ${n + 1} von 4">${[0, 1, 2, 3].map(i => `<i class="${i <= n ? 'an' : ''}"></i>`).join('')}</div>`;
 const naechsterMontag = () => F.plus(F.montag(F.heute()), 7);
 const neuSeite = () => {
   const mo = F.montag(F.heute()), s = N.s, fuss = (t, a) => `<div class="fuss2"><button type="button" class="taste" data-a="${a}">${t}</button></div>`, k = `<div class="oben"><button type="button" class="rund" data-a="neuZurueck" aria-label="Zurück">${ic('zurueck')}</button><span class="waechst">${schritte(s)}</span><span style="width:44px"></span></div>`;
@@ -33,7 +33,7 @@ const neuSeite = () => {
     () => `<h1>Welche Farbe magst du?</h1><div class="karte stapel">${farben(N.farbe, 'neuFarbe')}</div><div class="karte heute">${F.planbild({ profil: { plan: N.plan } }, { art: 'rad', k: 'rad_grund', n: 'Rennrad Grundlage', min: 50, minT: '50', zone: 2 })}</div><p class="klein leise mitte">Eigene Bilder für jede Sportart kannst du später in den Einstellungen wählen.</p>${fuss('Los geht’s', 'neuFertig')}`
   ][s]();
 };
-const neuZeigen = () => { document.documentElement.dataset.farbe = N.farbe; const l = F.oben('neu'); if (!l) { F.ebene(neuSeite(), { name: 'neu', beimZu: () => { F.thema(); } }); } else { l.b.innerHTML = neuSeite(); l.h.scrollTop = 0; } const b = F.oben('neu').b; F.beleben(b, { profil: { plan: N.plan } }); const d = $('#n-start', b); if (d) d.onchange = () => { if (F.gueltig(d.value)) { N.start = F.montag(d.value); neuZeigen(); } }; };
+const neuZeigen = () => { document.documentElement.dataset.farbe = N.farbe; const l = F.oben('neu'); if (!l) { F.ebene(neuSeite(), { name: 'neu', beimZu: () => { F.thema(); } }); } else { l.b.innerHTML = neuSeite(); l.b.setAttribute('aria-label', $('h1', l.b).textContent); l.h.scrollTop = 0; } const b = F.oben('neu').b; F.beleben(b, { profil: { plan: N.plan } }); const d = $('#n-start', b); if (d) d.onchange = () => { if (F.gueltig(d.value)) { N.start = F.montag(d.value); neuZeigen(); } }; };
 F.akt.neuesProfil = () => { N = { s: 0, name: '', jahr: null, plan: 'bein', fall: 'A', lauf: false, start: F.wt(F.heute()) < 3 ? F.montag(F.heute()) : naechsterMontag(), farbe: 'rosa', gef: false }; neuZeigen(); };
 F.akt.neuZurueck = () => { if (!N.s) return F.zu(); merkeName(); N.s--; neuZeigen(); };
 const merkeName = () => { const b = F.oben('neu').b, n = $('#n-name', b); if (n) N.name = n.value.trim(); };
