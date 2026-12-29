@@ -3,7 +3,7 @@
 'use strict';
 const F = globalThis.F, A = F.A, { $, $$ } = F.form, auf = F.auf;
 
-F.STAND = 'Probeversion 4 vom 29.12.2026';
+F.STAND = 'Probeversion 5 vom 29.12.2026';
 /* ---------- Gestaltung ---------- */
 F.thema = () => {
   const E = A.S ? A.S.einst : { farbe: 'rosa', modus: 'hell' }, r = document.documentElement; r.dataset.farbe = F.FARBEN[E.farbe] ? E.farbe : 'rosa'; r.dataset.modus = E.modus === 'dunkel' ? 'dunkel' : 'hell'; F.umkleiden();
