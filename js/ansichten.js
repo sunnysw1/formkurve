@@ -84,7 +84,7 @@ F.seiten.heute = () => {
 };
 F.avatar = () => { const u = F.eigen.url(A.pid, 'profil'), n = (A.S.profil.name || '?').trim()[0].toUpperCase(); return A.nur ? `<button type="button" class="avatar" data-a="trainerliste" aria-label="Andere Sportlerin wählen">${esc(n)}</button>` : `<button type="button" class="avatar" data-a="einstellungen" aria-label="Profil und Einstellungen">${u ? `<img src="${u}" alt="">` : esc(n)}</button>`; };
 F.demochip = () => A.S.demo ? ' <span class="chip" style="vertical-align:middle;margin-left:6px">Beispiel</span>' : '';
-F.demoband = () => A.nur ? `<div class="band ganz"><span>Trainer-Ansicht, nur lesen</span><button type="button" data-a="trainerZu">Schließen</button></div>` : A.S.demo ? `<div class="band ganz"><span>Beispieldaten</span><button type="button" data-a="demoEnde">Eigenes Profil anlegen</button></div>` : '';
+F.demoband = () => A.nur ? `<div class="band ganz"><span>Trainer-Ansicht</span><button type="button" data-a="trainerZu">Schließen</button></div>` : A.S.demo ? `<div class="band ganz"><span>Beispieldaten</span><button type="button" data-a="demoEnde">Eigenes Profil anlegen</button></div>` : '';
 
 /* ================= PLAN ================= */
 const wochenbalken = (S, w, N) => `<div class="wochen${N > 8 ? ' viele' : ''}" role="group" aria-label="Woche wählen">${Array.from({ length: N }, (_, i) => { const n = i + 1, jetzt = F.planwoche(S, F.heute()), wi = F.wi(S, n); return `<button type="button" data-a="planwoche" data-x="${n}" aria-pressed="${n === w}" aria-label="Woche ${n}${wi.leicht ? ', leichter' : wi.typ === 'rennen' ? ', Rennwoche' : ''}"><span>${n}</span><i class="${n === w ? 'an' : n < jetzt ? 'war' : ''}"></i></button>`; }).join('')}</div>`;
