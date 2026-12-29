@@ -1,0 +1,17 @@
+{
+  "name": "Formkurve",
+  "short_name": "Formkurve",
+  "description": "Trainingsplan, Erholung und Fortschritt für die Feldsaison",
+  "lang": "de",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FCEBF1",
+  "theme_color": "#FDE6EF",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -1,0 +1,40 @@
+/* Beispieldaten zum Ausprobieren: erfunden, deutlich gekennzeichnet, jeden Tag passend zum heutigen Datum neu erzeugt */
+(() => {
+'use strict';
+const F = globalThis.F;
+F.beispiel = (plan, einst) => {
+  let q = plan === 'bein' ? 90210 : 41233; const zuf = () => { q = q + 0x6D2B79F5 | 0; let t = Math.imul(q ^ q >>> 15, 1 | q); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }, norm = () => (zuf() + zuf() + zuf() + zuf() - 2) * 1.73, um = (m, s, a, b) => Math.round(F.klemm(m + norm() * s, a, b)), nimm = a => a[Math.floor(zuf() * a.length)];
+  const S = F.leer(), heute = F.heute(), mo = F.montag(heute), bein = plan === 'bein', T = 100; S.demo = heute;
+  Object.assign(S.profil, { name: 'Kim', jahr: new Date(F.jetzt()).getFullYear() - 17, groesse: 170, gewicht: 60, plan, lauf: false, start: F.plus(mo, -14), z: 1 });
+  Object.assign(S.einst, { farbe: bein ? 'rosa' : 'blau' }, einst || {}, { z: 1 });
+  const ts = (d, h, m = 0) => { const x = F.datum(d); x.setHours(h, m, 0, 0); return x.getTime(); };
+
+  /* Einheiten zuerst: die Tageswerte reagieren darauf */
+  const neu = (d, e) => { const id = 'b' + Object.keys(S.einheiten).length.toString(36); S.einheiten[id] = { id, d, z: ts(d, 20), quelle: 'hand', schmerz: 0, ...e }; return S.einheiten[id]; };
+  const kurve = (min, p, z) => { const k = []; let v = p * .72; for (let i = 0; i <= min; i++) { const ziel = i < 8 ? p * (.78 + i * .024) : i > min - 5 ? p * .84 : p * (z && i > min * .5 && i < min * .82 ? 1.1 : 1.015); v += (ziel - v) * .4 + norm() * 1.6; k.push([i, Math.round(v)]); } return k; };
+  const zonen = k => { const o = [0, 0, 0, 0, 0, 0]; k.forEach(([, p]) => { o[F.zoneVon(S, p)] += 60; }); return o; };
+  const ausdauer = (d, u, form, uhr) => { const a = u.art, min = Math.max(12, um(u.min, 2, 10, 200)), e = { art: a, k: u.k, n: u.n, min, soll: u.min, rpe: F.klemm(u.rpe + nimm([0, 0, 0, 1, -1]), 1, 9), start: ts(d, a === 'schwimmen' ? 17 : 16, um(20, 12, 0, 50)), ampel: u.ampel || 'gruen' };
+    if (a === 'rad') { const p = um(u.zone === 1 ? 112 : u.zone === 3 ? 143 : 129, 3, 95, 165); Object.assign(e, { km: Math.round(min / 60 * (u.zone === 1 ? 19.5 : u.zone === 3 ? 25 : 22.4) * (1 + form) * (1 + norm() * .012) * 10) / 10, puls: p, pmax: p + um(14, 3, 8, 22) }); }
+    if (a === 'laufen') { const p = um(146, 3, 130, 170); Object.assign(e, { km: Math.round(min / (6.35 - form * 4) * 100) / 100, puls: p, pmax: p + um(15, 3, 8, 24) }); }
+    if (a === 'schwimmen') e.km = Math.round(min * 31 / 50) * 50 / 1000;
+    if (uhr && e.puls) { const k = kurve(min, e.puls, u.zone === 3); Object.assign(e, { kurve: k, zonen: zonen(k), pmax: Math.max(...k.map(x => x[1])), quelle: 'datei' }); }
+    if (u.test) e.test = Math.round((7.4 + form * 5) * 10) / 10; return e; };
+  const kraft = (d, u, w) => ({ art: 'kraft', k: u.k, n: u.n, min: um(u.min, 4, 15, 80), soll: u.min, rpe: um(5, .7, 4, 7), start: ts(d, 17, 5), ampel: u.ampel || 'gruen', kraft: u.ueb.map(e => { const kg = e.kg ? Math.max(0, F.planKg(e) - (w < 2 && F.planKg(e) >= 20 ? 5 : 0)) : null; return { k: e.k, plan: F.planKenn(e), s: Array.from({ length: e.s }, () => ({ ...(kg === null ? {} : { kg }), w: e.w, ...(kg === null ? {} : { r: nimm(bein ? [3, 4, 4, 4] : [3, 3, 3, 4]) }) })) }; }) });
+  for (let i = 49 + F.wt(heute); i > 14 + F.wt(heute); i--) { const d = F.plus(heute, -i), w = F.wt(d), form = -.05 + (55 - i) * .0008, um2 = { min: 45, rpe: 3, zone: 2, art: 'rad', k: 'rad_grund', n: 'Rennrad Grundlage' };
+    if ([1, 3].includes(w)) neu(d, { art: 'hockey', n: 'Hockeytraining', min: um(80, 6, 60, 95), rpe: nimm([5, 6, 6]) }); if (w === 5 && zuf() > .25) neu(d, { art: 'hockey', n: 'Hallenspiel', min: 50, rpe: nimm([7, 8]) });
+    if (w === 0 && zuf() > .35) neu(d, ausdauer(d, { ...um2, art: 'schwimmen', k: 'schwimm', n: 'Schwimmen locker', min: 30 }, form)); if (w === 2) neu(d, ausdauer(d, { ...um2, test: F.abstand(d, S.profil.start) < 21 && F.abstand(d, S.profil.start) > 13 }, form, zuf() > .5)); }
+
+  for (let i = T; i >= 0; i--) {
+    const d = F.plus(heute, -i), g = F.plus(d, -1), vor = S.tage[g] || {}, w = F.wt(d), f = 1 - i / T, last = F.tagLast(S, g) || 0, spaet = (vor.gew || []).includes('Lange am Handy vor dem Schlafen');
+    const sp = um(76 - (spaet ? 7 : 0) + ((vor.gew || []).includes('Genug getrunken') ? 3 : 0) + (w >= 5 ? 4 : 0), 6, 45, 95), schlaf = um(452 + (sp - 76) * 3.4 + (w >= 5 ? 25 : 0), 17, 340, 585), t = { z: ts(d, 7) };
+    if (zuf() > .06 || i < 9) { const tief = um(schlaf * .18, 8, 30, 130), rem = um(schlaf * .23, 10, 40, 150); Object.assign(t, { check: ts(d, 7, 10), sp, schlaf, tief, rem, leicht: schlaf - tief - rem, wach: um(17, 7, 2, 50), wachx: um(1.6, 1, 0, 5), rp: um(57.5 - f * 3 + (last > 380 ? 1.5 : 0), 1.1, 48, 66), hfv: um(47.5 + f * 4 - (last > 380 ? 3 : 0), 4, 28, 78), bb: um(66 + (sp - 76) * .8 - last * .02, 8, 18, 98), stress: um(33, 7, 14, 64), schritte: Math.round(um(7600, 2300, 2100, 16500) / 10) * 10, beine: last > 420 ? nimm([2, 2, 3]) : nimm([1, 2, 2]), kater: um(last > 250 ? 2.4 : .8, .9, 0, 5), schmerz: bein ? nimm([0, 0, 0, 0, 0, 1]) : nimm([0, 0, 0, 0, 0, 0, 1]) }); if (t.schmerz) t.ort = bein ? 'Schienbein' : 'Rechte Schulter'; }
+    if (t.check && i === 26) Object.assign(t, { schlaf: 348, sp: 52, beine: 3, tief: 50, rem: 76, leicht: 222 }); if (t.check && i === 47) Object.assign(t, { warn: ['krank'], rp: 64, hfv: 34, bb: 21 });
+    if (zuf() > .24 && i > 0) { Object.assign(t, { buch: ts(d, 20, 40), gef: nimm([3, 4, 4, 4, 5, 5, 2]), gew: S.einst.gew.filter((n, j) => zuf() < [.72, .5, .38, .16, .3][j]), supp: S.einst.supp.filter((n, j) => zuf() < [.62, .5, .3][j]) }); if (zuf() > .82) t.notiz = nimm(['Beine heute richtig frisch.', 'Viel Schule, danach gut abgeschaltet.', 'Kalt draußen, aber es lief locker.', 'Früh ins Bett, das hat gutgetan.']); }
+    S.tage[d] = t;
+    if (i > 0 && d >= S.profil.start && !(i === 47)) { const u = F.einheit(S, d), wo = F.planwoche(S, d); if (u && u.zaehlt && !(wo === 1 && w === 4)) neu(d, u.art === 'kraft' ? kraft(d, u, wo) : ausdauer(d, u, .01 + wo * .008, u.art !== 'schwimmen')); else if (u && u.k === 'gehen' && zuf() > .4) neu(d, { art: 'gehen', k: 'gehen', n: 'Spaziergang', min: um(u.min, 6, 20, 70), km: 3.1, rpe: 1 }); if (wo === 1 && w === 3) neu(d, { art: 'hockey', n: 'Hockeytraining', min: 75, rpe: 5 }); }
+  }
+  Object.assign(S.tage[heute], { sp: 78, schlaf: 432, tief: 79, rem: 98, leicht: 255, wach: 14, wachx: 2, rp: 54, hfv: 52, bb: 64, stress: 31, schritte: 6420, beine: 2, kater: 1, schmerz: 0, check: ts(heute, 7, 10), z: ts(heute, 7, 10) }); ['ort', 'warn', 'muede', 'buch', 'gef', 'gew', 'supp', 'notiz'].forEach(k => delete S.tage[heute][k]);
+  (bein ? [['plank', 42, 74], ['plank', 9, 90], ['hipthrust', 40, 60], ['hipthrust', 8, 70]] : [['sprint20', 42, 3.62], ['sprint20', 9, 3.55], ['yoyo', 41, 1120], ['yoyo', 8, 1240]]).forEach(([art, i, v], j) => { S.tests['t' + j] = { art, v, d: F.plus(heute, -i), z: 1 }; });
+  return S;
+};
+})();

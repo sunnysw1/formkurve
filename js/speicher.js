@@ -1,0 +1,120 @@
+/* Speicher: alles liegt auf dem Gerät. Wer will, gleicht verschlüsselt mit einem Speicher im Netz ab.
+   Der Speicher sieht nur Zeichensalat: Verschlüsselt und entschlüsselt wird nur hier auf dem Gerät. */
+(() => {
+'use strict';
+const F = globalThis.F = globalThis.F || {};
+
+/* ---------- Gerät ---------- */
+const mem = {}; let ls = null;
+try { const x = globalThis.localStorage; x.setItem('form.test', '1'); x.removeItem('form.test'); ls = x; } catch (e) { ls = null; }
+const hol = k => { try { return ls ? ls.getItem(k) : mem[k] ?? null; } catch (e) { return mem[k] ?? null; } };
+const leg = (k, v) => { mem[k] = v; try { if (ls) ls.setItem(k, v); return !!ls; } catch (e) { return false; } };
+const weg = k => { delete mem[k]; try { if (ls) ls.removeItem(k); } catch (e) {} };
+const js = (k, d) => { try { return JSON.parse(hol(k)) ?? d; } catch (e) { return d; } };
+F.geraet = {
+  fest: () => !!ls, hol, leg, weg, js,
+  profile: () => { const l = js('form.profile', []); return Array.isArray(l) ? l.filter(p => p && p.id) : []; },
+  setzProfile: l => leg('form.profile', JSON.stringify(l)),
+  aktiv: () => hol('form.aktiv'), setzAktiv: id => id ? leg('form.aktiv', id) : weg('form.aktiv'),
+  laden: id => { const r = js('form.p.' + id, null); return r ? F.heil(r) : null; },
+  sichern: (id, S) => leg('form.p.' + id, JSON.stringify(S)),
+  loeschen: id => { weg('form.p.' + id); weg('form.netz.' + id); F.geraet.setzProfile(F.geraet.profile().filter(p => p.id !== id)); if (hol('form.aktiv') === id) weg('form.aktiv'); }
+};
+
+/* ---------- Eigene Bilder: nur auf diesem Gerät, in IndexedDB ---------- */
+let idb = null; const urls = {}, blobs = {};
+const db = () => idb || (idb = new Promise((ja, nein) => { try { const r = indexedDB.open('form', 1); r.onupgradeneeded = () => r.result.createObjectStore('bilder'); r.onsuccess = () => ja(r.result); r.onerror = () => nein(r.error); } catch (e) { nein(e); } }));
+const tx = async (m, f) => { const d = await db(); return new Promise((ja, nein) => { const t = d.transaction('bilder', m), r = f(t.objectStore('bilder')); t.oncomplete = () => ja(r && r.result); t.onerror = () => nein(t.error); t.onabort = () => nein(t.error); }); };
+const merk = (k, b) => { if (urls[k]) URL.revokeObjectURL(urls[k]); if (b) { blobs[k] = b; urls[k] = URL.createObjectURL(b); } else { delete urls[k]; delete blobs[k]; } };
+F.eigen = {
+  url: (pid, art) => urls[pid + '/' + art] || null,
+  laden: async pid => { try { const l = await tx('readonly', s => s.getAllKeys()); for (const k of l || []) if (String(k).startsWith(pid + '/')) { const v = await tx('readonly', s => s.get(k)); if (v) merk(k, v instanceof Blob ? v : new Blob([v.b], { type: v.t })); } } catch (e) { /* dann ohne eigene Bilder */ } },
+  setzen: async (pid, art, blob) => { merk(pid + '/' + art, blob); try { await tx('readwrite', s => s.put(blob, pid + '/' + art)); return true; } catch (e) { try { const b = await blob.arrayBuffer(); await tx('readwrite', s => s.put({ b, t: blob.type }, pid + '/' + art)); return true; } catch (x) { return false; } } },
+  weg: async (pid, art) => { merk(pid + '/' + art, null); try { await tx('readwrite', s => s.delete(pid + '/' + art)); } catch (e) {} },
+  alleWeg: async pid => { for (const k of Object.keys(urls)) if (k.startsWith(pid + '/')) await F.eigen.weg(pid, k.slice(pid.length + 1)); },
+  liste: pid => Object.keys(blobs).filter(k => k.startsWith(pid + '/')).map(k => [k.slice(pid.length + 1), blobs[k]])
+};
+/* Foto aus der Galerie verkleinern, damit es schnell lädt und wenig Platz braucht */
+F.verkleinern = async (file, max = 1400) => {
+  let q; try { q = await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (e) { q = await new Promise((ja, nein) => { const i = new Image(), u = URL.createObjectURL(file); i.onload = () => { URL.revokeObjectURL(u); ja(i); }; i.onerror = () => { URL.revokeObjectURL(u); nein(new Error('Dieses Bild kann der Browser nicht lesen.')); }; i.src = u; }); }
+  const w = q.width || q.naturalWidth, h = q.height || q.naturalHeight, f = Math.min(1, max / Math.max(w, h)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * f)); c.height = Math.max(1, Math.round(h * f)); c.getContext('2d').drawImage(q, 0, 0, c.width, c.height);
+  return new Promise((ja, nein) => c.toBlob(b => b ? ja(b) : nein(new Error('Bild konnte nicht gespeichert werden.')), 'image/jpeg', .86));
+};
+const alsText = b => new Promise((ja, nein) => { const r = new FileReader(); r.onload = () => ja(r.result); r.onerror = nein; r.readAsDataURL(b); });
+const alsBlob = u => { const [k, d] = u.split(','), s = atob(d), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return new Blob([a], { type: (k.match(/data:([^;]+)/) || [])[1] || 'image/jpeg' }); };
+
+/* ---------- Zusammenführen zweier Stände: je Eintrag gewinnt der neuere ---------- */
+F.verschmelzen = (a, b) => {
+  const r = { ...a };
+  ['tage', 'einheiten', 'tausch', 'tests'].forEach(k => { const x = a[k] || {}, y = b[k] || {}, o = { ...x }; Object.keys(y).forEach(i => { if (!o[i] || (y[i].z || 0) > (o[i].z || 0)) o[i] = y[i]; }); r[k] = o; });
+  ['profil', 'einst', 'freigabe'].forEach(k => { if (b[k] && (!a[k] || (b[k].z || 0) > (a[k].z || 0))) r[k] = b[k]; });
+  return r;
+};
+const ordne = o => Array.isArray(o) ? o.map(ordne) : o && typeof o === 'object' ? Object.keys(o).sort().reduce((r, k) => { if (o[k] !== undefined) r[k] = ordne(o[k]); return r; }, {}) : o;
+F.kern = S => { const { live, ...r } = S; return JSON.stringify(ordne(r)); };
+
+/* ---------- Sicherung als Datei ---------- */
+F.sicherung = async (S, pid) => { const bilder = {}; for (const [k, b] of F.eigen.liste(pid)) bilder[k] = await alsText(b); const { live, ...stand } = S; return JSON.stringify({ app: 'formkurve', fassung: F.FASSUNG, erstellt: new Date(F.jetzt()).toISOString(), stand, bilder }); };
+F.sicherungLesen = t => { let o; try { o = JSON.parse(t); } catch (e) { throw new Error('Das ist keine Sicherung dieser App.'); } if (!o || o.app !== 'formkurve' || !o.stand) throw new Error('Das ist keine Sicherung dieser App.'); return { S: F.heil(o.stand), bilder: o.bilder || {}, erstellt: o.erstellt }; };
+F.bilderAusSicherung = async (pid, b) => { for (const [k, u] of Object.entries(b)) if (/^data:image\//.test(u)) await F.eigen.setzen(pid, k, alsBlob(u)); };
+
+/* ---------- Codes: 20 Zeichen, gut lesbar, mit Prüfzeichen ---------- */
+const ABC = '0123456789ABCDEFGHJKMNPQRSTVWXYZ', te = new TextEncoder(), td = new TextDecoder();
+const pruef = s => { let n = 7; for (const c of s) n = (n * 31 + ABC.indexOf(c)) % 1021; return ABC[n % 32]; };
+F.neuerCode = art => { const z = crypto.getRandomValues(new Uint8Array(18)), s = art + [...z].map(x => ABC[x & 31]).join(''); return F.codeForm(s + pruef(s)); };
+F.codeNorm = t => String(t || '').toUpperCase().replace(/O/g, '0').replace(/[IL]/g, '1').replace(/[^0-9A-Z]/g, '');
+F.codeForm = t => F.codeNorm(t).replace(/(.{5})(?=.)/g, '$1-');
+F.codeArt = t => { const s = F.codeNorm(t); return s.length === 20 && [...s].every(c => ABC.includes(c)) && pruef(s.slice(0, 19)) === s[19] && 'ST'.includes(s[0]) ? s[0] : null; };
+
+/* ---------- Verschlüsselung: AES-GCM 256, Schlüssel aus dem Code (HKDF) ---------- */
+const b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(s); }, unb = t => Uint8Array.from(atob(t), c => c.charCodeAt(0)), hex = u => [...u].map(x => x.toString(16).padStart(2, '0')).join('');
+F.krypto = () => !!(globalThis.crypto && crypto.subtle);
+const leit = async (code, info, bits) => { const k = await crypto.subtle.importKey('raw', te.encode(F.codeNorm(code)), 'HKDF', false, ['deriveBits']); return new Uint8Array(await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: te.encode('formkurve-ablage-v1'), info: te.encode(info) }, k, bits)); };
+F.schluessel = async code => ({ id: hex(await leit(code, 'kennung', 128)), k: await crypto.subtle.importKey('raw', await leit(code, 'schluessel', 256), 'AES-GCM', false, ['encrypt', 'decrypt']) });
+F.schreibrecht = async (code, teil) => hex(await leit(code, 'schreiben-' + teil, 256));
+const strom = async (u, S) => new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(S)).arrayBuffer());
+F.packen = async (o, k) => { let u = te.encode(JSON.stringify(o)), c = 0; if (globalThis.CompressionStream) try { u = await strom(u, new CompressionStream('gzip')); c = 1; } catch (e) { c = 0; } const iv = crypto.getRandomValues(new Uint8Array(12)); return { v: 1, c, iv: b64(iv), d: b64(new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k, u))) }; };
+F.entpacken = async (p, k) => { let u; try { u = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb(p.iv) }, k, unb(p.d))); } catch (e) { throw new Error('Der Code passt nicht zu diesen Daten.'); } if (p.c) u = await strom(u, new DecompressionStream('gzip')); return JSON.parse(td.decode(u)); };
+
+/* ---------- Ablage im Netz: eigener Server oder, in Claude, der private Speicher deines Kontos ---------- */
+const frist = (p, ms) => Promise.race([p, new Promise((_, n) => setTimeout(() => n(new Error('Keine Antwort vom Speicher.')), ms))]);
+const server = url => {
+  const u = id => url.replace(/\/+$/, '') + '/v1/' + id, stand = {};
+  return {
+    art: 'server',
+    lesen: async id => { const r = await frist(fetch(u(id), { cache: 'no-store' }), 15000); if (r.status === 404) { stand[id] = '0'; return null; } if (!r.ok) throw new Error('Speicher antwortet mit Fehler ' + r.status + '.'); stand[id] = r.headers.get('X-Stand'); return r.json(); },
+    schreiben: async (id, p, recht) => { const r = await frist(fetch(u(id), { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Schreibrecht': recht, ...(stand[id] ? { 'X-Stand': stand[id] } : {}) }, body: JSON.stringify(p) }), 20000); if (r.status === 409) { delete stand[id]; throw Object.assign(new Error('Gerade speichert ein anderes Gerät.'), { nochmal: 1 }); } if (r.status === 403) throw new Error('Für diese Ablage fehlt das Schreibrecht.'); if (!r.ok) throw new Error('Speichern im Netz ging nicht (' + r.status + ').'); stand[id] = r.headers.get('X-Stand'); },
+    loeschen: async (id, recht) => { const r = await frist(fetch(u(id), { method: 'DELETE', headers: { 'X-Schreibrecht': recht } }), 15000); if (!r.ok && r.status !== 404) throw new Error('Löschen im Netz ging nicht (' + r.status + ').'); }
+  };
+};
+const konto = async () => {
+  const C = globalThis.claude; if (!C || typeof C.use !== 'function') return null;
+  const [d, u] = await Promise.all([C.use('db'), C.use('user')]); if (!d || !u) return null; const id = await u.id(); if (!id) return null; const col = d.collection('data/users/' + id);
+  const klar = e => { throw new Error(e && e.code === 'quota_exceeded' ? 'Der Speicher ist voll.' : e && e.code === 'invalid_argument' ? 'Hier darf nicht gespeichert werden.' : 'Der Speicher ist gerade nicht erreichbar.'); };
+  return { art: 'konto', lesen: async i => { const s = await frist(col.doc(i).get(), 15000).catch(klar); if (!s.exists && s.metadata && s.metadata.fromCache) klar(); return s.exists ? s.data() : null; }, schreiben: (i, p) => frist(col.doc(i).set({ ...p }), 20000).catch(klar), loeschen: i => frist(col.doc(i).delete(), 15000).catch(klar) };
+};
+let abl = null;
+F.ablage = () => abl || (abl = (async () => { if (!F.krypto()) return null; if (globalThis.FORM_SERVER) return server(globalThis.FORM_SERVER); try { return await konto(); } catch (e) { return null; } })().then(x => { if (!x) abl = null; return x; }));
+
+/* ---------- Abgleich ---------- */
+F.netz = { lade: pid => F.geraet.js('form.netz.' + pid, null), setz: (pid, n) => n ? F.geraet.leg('form.netz.' + pid, JSON.stringify(n)) : F.geraet.weg('form.netz.' + pid) };
+/* Was der Trainer sieht: Training, Kennwerte und Ampel. Nie Größe, Gewicht oder Bilder; Notizen nur, wenn erlaubt. */
+F.auszug = (S, notizen) => {
+  const o = x => { const { notiz, ...r } = x; return notizen && notiz ? { ...r, notiz } : r; }, P = S.profil, m = F.maxpuls(S);
+  return { profil: { name: P.name, plan: P.plan, fall: P.fall, lauf: P.lauf, start: P.start, maxpuls: m ? m.w : null, z: P.z }, einst: { farbe: S.einst.farbe, gew: S.einst.gew, supp: S.einst.supp }, tage: Object.fromEntries(Object.entries(S.tage).map(([k, v]) => [k, o(v)])), einheiten: Object.fromEntries(Object.entries(S.einheiten).filter(([, e]) => !e.weg).map(([k, v]) => [k, o(v)])), tausch: S.tausch, tests: S.tests, erstellt: F.jetzt() };
+};
+/* gibt den zusammengeführten Stand zurück; ändert nichts am Gerät */
+let auszugAlt = {};
+F.abgleichen = async (S, code) => { for (let n = 0; ; n++) try { return await einmal(S, code); } catch (e) { if (!e.nochmal || n > 3) throw e; await new Promise(r => setTimeout(r, 150 + Math.random() * 500)); } };
+const einmal = async (S, code) => {
+  const A = await F.ablage(); if (!A) throw new Error('Kein Speicher verbunden.');
+  const s = await F.schluessel(code), fern = await A.lesen(s.id); let M = S, alt = null;
+  if (fern) { alt = F.heil(await F.entpacken(fern, s.k)); M = { ...F.verschmelzen(S, alt), live: S.live }; }
+  const neu = F.kern(M); if (!alt || F.kern(alt) !== neu) { const { live, ...r } = M; await A.schreiben(s.id, await F.packen(r, s.k), await F.schreibrecht(code, 'sicherung')); }
+  if (M.freigabe && M.freigabe.code) { const t = await F.schluessel(M.freigabe.code), a = F.auszug(M, M.freigabe.notizen), { erstellt, ...inhalt } = a, j = JSON.stringify(ordne(inhalt)); if (auszugAlt[t.id] !== j) { await A.schreiben(t.id, await F.packen(a, t.k), await F.schreibrecht(code, 'trainer')); auszugAlt[t.id] = j; } }
+  return M;
+};
+F.netzLoeschen = async (code, freigabe) => { const A = await F.ablage(); if (!A) return; const s = await F.schluessel(code); await A.loeschen(s.id, await F.schreibrecht(code, 'sicherung')); if (freigabe) { const t = await F.schluessel(freigabe); await A.loeschen(t.id, await F.schreibrecht(code, 'trainer')); } };
+F.freigabeLoeschen = async (code, freigabe) => { auszugAlt = {}; const A = await F.ablage(); if (!A || !freigabe) return; const t = await F.schluessel(freigabe); await A.loeschen(t.id, await F.schreibrecht(code, 'trainer')); };
+F.vomNetz = async code => { const A = await F.ablage(); if (!A) throw new Error('Kein Speicher verbunden.'); const s = await F.schluessel(code), p = await A.lesen(s.id); if (!p) throw new Error('Zu diesem Code gibt es keine Daten.'); return F.entpacken(p, s.k); };
+})();
