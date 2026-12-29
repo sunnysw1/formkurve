@@ -16,6 +16,7 @@ const I = {
   schwimmen: '<circle cx="17.300" cy="8.700" r="2"/><path d="M4.300 13.600 10 8.300l2.900.600 3 4.200M8.800 6.200 5.700 7.500"/><path d="M2.500 18c1.600 0 1.600 1.400 3.200 1.400S7.300 18 8.900 18s1.600 1.400 3.100 1.400S13.600 18 15.200 18s1.600 1.400 3.200 1.400S20 18 21.500 18"/>',
   gehen: '<circle cx="12.600" cy="4.400" r="1.900"/><path d="M12.300 8.300 10.200 14l3 2.600 1 4.200M10.200 14l-1 3-2.500 3.800M12.300 8.300 8.500 10.500 8 13.300M12.300 8.300l2.400 3.200 2.700.8"/>',
   ruhe: '<path d="M19.800 14.300A8.300 8.300 0 1 1 9.700 4.200a6.700 6.700 0 0 0 10.100 10.100z"/>',
+  suche: '<circle cx="10.800" cy="10.800" r="6.300"/><path d="M15.600 15.600 20 20"/>', mobil: '<circle cx="12" cy="4.600" r="1.900"/><path d="M4.800 6.700 12 9.200l7.200-2.500M12 9.200V14l-4 6M12 14l4 6"/>',
   hockey: '<path d="M15.500 3 8.300 15.700a2.900 2.900 0 0 1-5.100-2.700"/><circle cx="16.800" cy="18" r="2.300"/>',
   sonst: '<circle cx="12" cy="12" r="8.500"/><path d="M12 8v8M8 12h8"/>',
   weiter: '<path d="M9.500 5.500 16 12l-6.500 6.500"/>', zurueck: '<path d="M14.500 5.500 8 12l6.500 6.500"/>', zu: '<path d="M6 6l12 12M18 6 6 18"/>', runter: '<path d="M5.500 9.500 12 16l6.500-6.500"/>',
@@ -30,12 +31,11 @@ const I = {
 F.ic = (n, c = '') => `<svg class="ic ${c}" viewBox="0 0 24 24" aria-hidden="true">${I[n] || I.sonst}</svg>`;
 
 /* ---------- Ring ---------- */
-let rid = 0;
 F.ring = (anteil, gr, dick, innen, teile, farbe) => {
-  const r = 60 - dick / 2, u = 2 * Math.PI * r, g = 'rg' + (++rid); let o = 0;
+  const r = 60 - dick / 2, u = 2 * Math.PI * r; let o = 0;
   const bogen = teile ? teile.map(([a, f]) => { const s = `<circle cx="60" cy="60" r="${r}" fill="none" stroke="${f}" stroke-width="${dick}" stroke-dasharray="${Math.max(0, a * u - 2.5)} ${u}" stroke-dashoffset="${-o * u}"/>`; o += a; return s; }).join('')
-    : anteil > 0 ? `<circle class="wert" cx="60" cy="60" r="${r}" fill="none" stroke="${farbe || `url(#${g})`}" stroke-width="${dick}" stroke-linecap="round" stroke-dasharray="${F.klemm(anteil, 0, 1) * u} ${u + 9}"/>` : '';
-  return `<div class="ring" style="width:${gr}px;height:${gr}px"><svg viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="${g}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--a)"/><stop offset="1" stop-color="var(--a2)"/></linearGradient></defs><circle cx="60" cy="60" r="${r}" fill="none" stroke="var(--spur)" stroke-width="${dick}"/>${bogen}</svg><div class="innen2">${innen}</div></div>`;
+    : anteil > 0 ? `<circle class="wert" cx="60" cy="60" r="${r}" fill="none" stroke="${farbe || 'var(--a)'}" stroke-width="${dick}" stroke-linecap="round" stroke-dasharray="${F.klemm(anteil, 0, 1) * u} ${u + 9}"/>` : '';
+  return `<div class="ring" style="width:${gr}px;height:${gr}px"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="${r}" fill="none" stroke="var(--spur)" stroke-width="${dick}"/>${bogen}</svg><div class="innen2">${innen}</div></div>`;
 };
 
 /* ---------- Kleine Kurve in den Kacheln ---------- */
@@ -88,7 +88,7 @@ F.saeulen = (el, o) => {
 
 /* ---------- Belastungsprofil einer Einheit ---------- */
 F.profil = bl => { const g = bl.reduce((s, b) => s + b.s, 0), mx = Math.max(...bl.map(b => b.z)) >= 3 ? 1 : 1.5; return `<div class="profil" role="img" aria-label="Ablauf der Einheit">${bl.map(b => `<i class="z${b.z}" style="flex:${(b.s / g * 100).toFixed(2)} 1 0;height:${[0, 34, 62, 100, 100, 100][b.z] * mx}%"></i>`).join('')}</div>`; };
-F.legendeArten = (S, a) => `<div class="legende">${a.map(k => `<span><i class="punkt s-${F.ARTEN[k].c}"></i>${F.ARTEN[k].n}</span>`).join('')}</div>`;
+F.legendeArten = (S, a) => `<div class="legende">${a.map(k => `<span><i class="punkt s-${F.ARTEN[k].c}"></i>${k === 'gehen' ? 'Zügiges Gehen' : F.ARTEN[k].n}</span>`).join('')}</div>`;
 
 /* ---------- Bewegte Figuren aus Bildbögen ---------- */
 const laden = {}; F.fig = { a: new Set() };
@@ -101,7 +101,7 @@ class Figur {
   zelle(n, a) { this.c.globalAlpha = a; this.b.male(this.c, n, 0, 0, this.m.w, this.m.h); }
   boden(n, a) { const { w, h, c } = this.m, k = w / 8, l = h / 8; this.c.globalAlpha = a; this.c.drawImage(this.s, n % c * k, Math.floor(n / c) * l, k, l, 0, 0, w, h); }
   male(p) {
-    this.p = p; if (!this.b) return; if (this.b.neu()) this.key = null; const { n, k } = this.m, s = this.o.schleife, x = s ? ((p % 1) + 1) % 1 * n : F.klemm(p, 0, 1) * (k - 1), a = Math.floor(x + 1e-6), f = x - a, id = j => s ? j % n : this.seite && j > 0 && n > k ? k - 1 + j : j, c = this.c, w = s ? this.o.misch : 1, g = w ? F.klemm((f - 1 + w) / w, 0, 1) : f > .5 ? 1 : 0, m = g > .02 && (s || a < k - 1);
+    this.p = p; if (!this.b) return; if (this.b.neu()) this.key = null; const { n, k } = this.m, s = this.o.schleife, x = s ? ((p % 1) + 1) % 1 * n : F.klemm(p, 0, 1) * (k - 1), a = Math.floor(x + 1e-6), f = x - a, id = j => s ? j % n : this.seite && j > 0 && n > k ? k - 1 + j : j, c = this.c, w = s ? this.o.misch : n < 12 ? .35 : 0, g = w ? F.klemm((f - 1 + w) / w, 0, 1) : f > .5 ? 1 : 0, m = g > .02 && (s || a < k - 1);
     const key = id(a) + (m ? Math.round(g * 40) / 41 : 0); if (key === this.key) return; this.key = key;
     c.globalCompositeOperation = 'copy'; if (m && g > .98) this.zelle(id(a + 1), 1); else { this.zelle(id(a), m ? 1 - g : 1); if (m) { c.globalCompositeOperation = 'lighter'; this.zelle(id(a + 1), g); } }
     if (this.s) { c.globalCompositeOperation = 'destination-over'; const v = m ? g > .98 ? 1 : g : 0; if (v < 1) this.boden(id(a), 1 - v); if (v > 0) this.boden(id(a + 1), v); }
@@ -120,7 +120,7 @@ class Figur {
   ende() { this.halt(); this.tot = true; if (this.b) this.b.weg(); F.fig.a.delete(this); }
 }
 document.addEventListener('visibilitychange', () => F.figurenOrdnen());
-F.schleife = (cv, art, v) => { const n = { gehen: 'geh', laufen: 'lauf', rad: 'rad', schwimmen: 'schwimm' }[art], m = F.SCHLEIFE[n]; return m ? new Figur(cv, `bilder/${n}_${v}.webp`, m, null, { schatten: `bilder/${n}_s.webp`, schleife: m.s, misch: { laufen: 0, rad: .3, gehen: .25 }[art] ?? 1 }) : null; };
+F.schleife = (cv, art, v) => { const n = { gehen: 'geh', laufen: 'lauf', rad: 'rad', schwimmen: 'schwimm' }[art], m = F.SCHLEIFE[n]; return m ? new Figur(cv, `bilder/${n}_${v}.webp`, m, null, { schatten: `bilder/${n}_s.webp`, schleife: m.s, misch: { laufen: 0, rad: .12, gehen: 0 }[art] ?? .5 }) : null; };
 /* Tempo "1-0-2-0" als Bewegungsphasen */
 F.phasen = (U, tempo) => {
   let v, x = false; if (tempo && /^[X\d]-\d-\d-\d$/.test(tempo)) { const q = tempo.split('-'); x = q[0] === 'X'; v = q.map((c, i) => c === 'X' ? .6 : +c || (i % 2 ? .22 : 0)); } else v = U.td || [1, .3, 1.4, .3];

@@ -46,8 +46,8 @@ const alsBlob = u => { const [k, d] = u.split(','), s = atob(d), a = new Uint8Ar
 /* ---------- Zusammenführen zweier Stände: je Eintrag gewinnt der neuere ---------- */
 F.verschmelzen = (a, b) => {
   const r = { ...a };
-  ['tage', 'einheiten', 'tausch', 'tests', 'kurven'].forEach(k => { const x = a[k] || {}, y = b[k] || {}, o = { ...x }; Object.keys(y).forEach(i => { if (!o[i] || (y[i].z || 0) > (o[i].z || 0)) o[i] = k === 'kurven' ? { ...o[i], ...y[i] } : y[i]; else if (k === 'kurven') o[i] = { ...y[i], ...o[i] }; }); r[k] = o; });
-  ['profil', 'einst', 'freigabe', 'kalender'].forEach(k => { if (b[k] && (!a[k] || (b[k].z || 0) > (a[k].z || 0))) r[k] = b[k]; });
+  ['tage', 'einheiten', 'tausch', 'tests', 'kurven', 'termine', 'steig', 'wochen', 'komm'].forEach(k => { const x = a[k] || {}, y = b[k] || {}, o = { ...x }; Object.keys(y).forEach(i => { if (!o[i] || (y[i].z || 0) > (o[i].z || 0)) o[i] = k === 'kurven' ? { ...o[i], ...y[i] } : y[i]; else if (k === 'kurven') o[i] = { ...y[i], ...o[i] }; }); r[k] = o; });
+  ['profil', 'einst', 'freigabe', 'kalender', 'zyklus'].forEach(k => { if (b[k] && (!a[k] || (b[k].z || 0) > (a[k].z || 0))) r[k] = b[k]; });
   return r;
 };
 const ordne = o => Array.isArray(o) ? o.map(ordne) : o && typeof o === 'object' ? Object.keys(o).sort().reduce((r, k) => { if (o[k] !== undefined) r[k] = ordne(o[k]); return r; }, {}) : o;
@@ -100,9 +100,28 @@ F.ablage = () => abl || (abl = (async () => { if (!F.krypto()) return null; if (
 F.netz = { lade: pid => F.geraet.js('form.netz.' + pid, null), setz: (pid, n) => n ? F.geraet.leg('form.netz.' + pid, JSON.stringify(n)) : F.geraet.weg('form.netz.' + pid) };
 /* Was der Trainer sieht: Training, Kennwerte und Ampel. Nie Größe, Gewicht oder Bilder; Notizen nur, wenn erlaubt. */
 F.auszug = (S, notizen) => {
-  const o = x => { const { notiz, g, ein, auf, ...r } = x; return notizen && notiz ? { ...r, notiz } : r; }, P = S.profil, m = F.maxpuls(S);
-  return { profil: { name: P.name, plan: P.plan, fall: P.fall, lauf: P.lauf, start: P.start, maxpuls: m ? m.w : null, z: P.z }, einst: { farbe: S.einst.farbe, figur: S.einst.figur, gew: S.einst.gew, supp: S.einst.supp }, tage: Object.fromEntries(Object.entries(S.tage).map(([k, v]) => [k, o(v)])), einheiten: Object.fromEntries(Object.entries(S.einheiten).filter(([, e]) => !e.weg).map(([k, v]) => [k, o(v)])), tausch: S.tausch, tests: S.tests, erstellt: F.jetzt() };
+  const o = x => { const { notiz, g, ein, auf, ...r } = x; return notizen && notiz ? { ...r, notiz } : r; }, P = S.profil, m = F.maxpuls(S), offen = !!(S.zyklus && S.zyklus.an && S.zyklus.teilen);
+  return { profil: { name: P.name, plan: P.plan, fall: P.fall, lauf: P.lauf, start: P.start, ziel: P.ziel, zielD: P.zielD, zielS: P.zielS, basis: P.basis, tage: P.tage, basisD: P.basisD, ...(F.zyklus.ausgeblieben(S, F.heute()) ? { stopp: 1 } : {}), maxpuls: m ? m.w : null, z: P.z }, einst: { farbe: S.einst.farbe, figur: S.einst.figur, gew: S.einst.gew, supp: S.einst.supp }, tage: Object.fromEntries(Object.entries(S.tage).map(([k, v]) => [k, F.zyklus.neutral(S, k, o(v))])), einheiten: Object.fromEntries(Object.entries(S.einheiten).filter(([, e]) => !e.weg).map(([k, v]) => [k, o(v)])), tausch: S.tausch, tests: S.tests, termine: S.termine, steig: S.steig, wochen: S.wochen, komm: S.komm, ...(offen ? { zyklus: S.zyklus } : {}), erstellt: F.jetzt() };
 };
+/* Rückweg vom Trainer: ein eigenes Paket, aus dem Trainer-Code abgeleitet. Darin stehen nur Hinweise zu einem Tag und Entscheidungen. */
+const rueck = async T => ({ id: hex(await leit(T, 'kennung-rueck', 128)), k: await crypto.subtle.importKey('raw', await leit(T, 'schluessel-rueck', 256), 'AES-GCM', false, ['encrypt', 'decrypt']), recht: hex(await leit(T, 'schreiben-rueck', 256)) });
+/* Was von außen kommt, wird streng geprüft: nur bekannte Felder, kurze Texte, Zahlen im Rahmen */
+F.rueckSauber = o => {
+  const r = { komm: {}, steig: {} }, zahl = (v, a, b) => typeof v === 'number' && v >= a && v <= b, zeit = v => zahl(v, 1, F.jetzt() + 864e5) ? v : 0; o = o && typeof o === 'object' ? o : {};
+  Object.entries(o.komm || {}).slice(-60).forEach(([id, k]) => { if (!/^[\w-]{1,24}$/.test(id) || !k || !zeit(k.z)) return; if (k.weg) r.komm[id] = { weg: 1, z: k.z }; else if (F.gueltig(k.d || '') && typeof k.t === 'string' && k.t.trim()) r.komm[id] = { d: k.d, t: k.t.trim().slice(0, 240), z: k.z }; });
+  Object.entries(o.steig || {}).slice(0, 60).forEach(([k, s]) => { if (!s || !zeit(s.z)) return; if (k === 'lauf') { if (s.weg) r.steig.lauf = { weg: 1, z: s.z }; else if (zahl(s.halt, 0, 30)) r.steig.lauf = { halt: s.halt, z: s.z }; else if (zahl(s.ok, 0, 30)) r.steig.lauf = { ok: s.ok, z: s.z }; } else if (k === 'frei') r.steig.frei = { ja: s.ja === true, z: s.z }; else if (/^[a-z0-9_]{1,16}$/.test(k) && zahl(s.von, 0, 400) && zahl(s.auf, 0, 400) && s.auf <= s.von * 1.11 + 2 && F.gueltig(s.d || '')) r.steig[k] = { von: s.von, auf: s.auf, ja: s.ja === true, d: s.d, z: s.z }; });
+  return r;
+};
+/* übernimmt nur Hinweise und Entscheidungen, alles andere bleibt unberührt */
+F.rueckEin = (S, r) => { const v = F.verschmelzen({ komm: S.komm || {}, steig: S.steig || {} }, { komm: r.komm, steig: r.steig }), m = { ...S, komm: v.komm, steig: v.steig }, f = m.steig.frei; if (f && f.ja && f.z > (m.profil.laufZ || 0) && m.profil.plan === 'bein') m.profil = { ...m.profil, lauf: true, laufZ: f.z, z: Math.max(m.profil.z || 0, f.z) }; return m; };
+F.rueckLesen = async T => { const A = await F.ablage(); if (!A) return null; const r = await rueck(T), p = await A.lesen(r.id); return p ? F.rueckSauber(await F.entpacken(p, r.k)) : null; };
+F.rueckSchreiben = async (T, neu) => {
+  for (let n = 0; ; n++) try {
+    const A = await F.ablage(); if (!A) throw new Error('Kein Speicher verbunden.'); const r = await rueck(T), p = await A.lesen(r.id), alt = p ? F.rueckSauber(await F.entpacken(p, r.k)) : { komm: {}, steig: {} }, m = F.verschmelzen(alt, F.rueckSauber(neu)), grenze = F.plus(F.heute(), -30); Object.keys(m.komm).forEach(i => { if (m.komm[i].d && m.komm[i].d < grenze) delete m.komm[i]; });
+    const g = { komm: m.komm, steig: m.steig }; await A.schreiben(r.id, await F.packen(g, r.k), r.recht); return g;
+  } catch (e) { if (!e.nochmal || n > 3) throw e; await new Promise(x => setTimeout(x, 150 + Math.random() * 400)); }
+};
+const rueckWeg = async (A, T) => { try { const r = await rueck(T); await A.loeschen(r.id, r.recht); } catch (e) { /* gab es nie */ } };
 /* gibt den zusammengeführten Stand zurück; ändert nichts am Gerät */
 let auszugAlt = {};
 F.abgleichen = async (S, code) => { for (let n = 0; ; n++) try { return await einmal(S, code); } catch (e) { if (!e.nochmal || n > 3) throw e; await new Promise(r => setTimeout(r, 150 + Math.random() * 500)); } };
@@ -110,11 +129,12 @@ const einmal = async (S, code) => {
   const A = await F.ablage(); if (!A) throw new Error('Kein Speicher verbunden.');
   const s = await F.schluessel(code), fern = await A.lesen(s.id); let M = S, alt = null;
   if (fern) { alt = F.heil(await F.entpacken(fern, s.k)); M = { ...F.verschmelzen(S, alt), live: S.live }; }
+  if (M.freigabe && M.freigabe.code) try { const r = await F.rueckLesen(M.freigabe.code); if (r) M = F.rueckEin(M, r); } catch (e) { if (e.nochmal) throw e; /* dann diesmal ohne Hinweise */ }
   const neu = F.kern(M); if (!alt || F.kern(alt) !== neu) { const { live, ...r } = M; await A.schreiben(s.id, await F.packen(r, s.k), await F.schreibrecht(code, 'sicherung')); }
   if (M.freigabe && M.freigabe.code) { const t = await F.schluessel(M.freigabe.code), a = F.auszug(M, M.freigabe.notizen), { erstellt, ...inhalt } = a, j = JSON.stringify(ordne(inhalt)); if (auszugAlt[t.id] !== j) { await A.schreiben(t.id, await F.packen(a, t.k), await F.schreibrecht(code, 'trainer')); auszugAlt[t.id] = j; } }
   return M;
 };
-F.netzLoeschen = async (code, freigabe) => { const A = await F.ablage(); if (!A) return; const s = await F.schluessel(code); await A.loeschen(s.id, await F.schreibrecht(code, 'sicherung')); if (freigabe) { const t = await F.schluessel(freigabe); await A.loeschen(t.id, await F.schreibrecht(code, 'trainer')); } };
-F.freigabeLoeschen = async (code, freigabe) => { auszugAlt = {}; const A = await F.ablage(); if (!A || !freigabe) return; const t = await F.schluessel(freigabe); await A.loeschen(t.id, await F.schreibrecht(code, 'trainer')); };
+F.netzLoeschen = async (code, freigabe) => { const A = await F.ablage(); if (!A) return; const s = await F.schluessel(code); await A.loeschen(s.id, await F.schreibrecht(code, 'sicherung')); if (freigabe) { const t = await F.schluessel(freigabe); await A.loeschen(t.id, await F.schreibrecht(code, 'trainer')); await rueckWeg(A, freigabe); } };
+F.freigabeLoeschen = async (code, freigabe) => { auszugAlt = {}; const A = await F.ablage(); if (!A || !freigabe) return; const t = await F.schluessel(freigabe); await A.loeschen(t.id, await F.schreibrecht(code, 'trainer')); await rueckWeg(A, freigabe); };
 F.vomNetz = async code => { const A = await F.ablage(); if (!A) throw new Error('Kein Speicher verbunden.'); const s = await F.schluessel(code), p = await A.lesen(s.id); if (!p) throw new Error('Zu diesem Code gibt es keine Daten.'); return F.entpacken(p, s.k); };
 })();

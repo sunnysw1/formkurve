@@ -47,9 +47,9 @@ F.SUPP = ['Vitamin D', 'Magnesium', 'Omega-3'];
 F.GEW = ['Genug getrunken', 'Rund ums Training gegessen', 'Gedehnt oder mobilisiert', 'Koffein am Nachmittag', 'Lange am Handy vor dem Schlafen'];
 F.leer = () => ({
   v: F.FASSUNG,
-  profil: { name: '', jahr: null, groesse: null, gewicht: null, maxpuls: null, plan: 'bein', fall: 'A', lauf: false, start: F.montag(F.heute()), z: 0 },
+  profil: { name: '', jahr: null, groesse: null, gewicht: null, maxpuls: null, plan: 'bein', fall: 'A', lauf: false, start: F.montag(F.heute()), ziel: '', zielD: '', zielS: 'sprint', basis: {}, tage: 6, z: 0 },
   einst: { farbe: 'rosa', modus: 'hell', figur: '', ton: true, kacheln: ['rp', 'hfv', 'bb', 'schritte'], supp: [...F.SUPP], gew: [...F.GEW], z: 0 },
-  tage: {}, einheiten: {}, tausch: {}, tests: {}, kurven: {}, live: null
+  tage: {}, einheiten: {}, tausch: {}, tests: {}, kurven: {}, termine: {}, steig: {}, wochen: {}, komm: {}, zyklus: {}, live: null
 });
 const obj = o => o && typeof o === 'object' && !Array.isArray(o) ? o : {};
 F.heil = roh => {
@@ -59,8 +59,9 @@ F.heil = roh => {
   r.profil.start = F.montag(r.profil.start);
   if (!['bein', 'schulter'].includes(r.profil.plan)) r.profil.plan = 'bein';
   if (!['A', 'B', 'C'].includes(r.profil.fall)) r.profil.fall = 'A';
+  if (!['', 'feld', 'laufen', 'triathlon'].includes(r.profil.ziel)) r.profil.ziel = ''; if (!F.gueltig(r.profil.zielD || '')) r.profil.zielD = ''; r.profil.basis = obj(r.profil.basis); r.profil.tage = F.klemm(+r.profil.tage || 6, 3, 6); r.zyklus = obj(S.zyklus);
   ['kacheln', 'supp', 'gew'].forEach(k => { if (!Array.isArray(r.einst[k])) r.einst[k] = L.einst[k]; });
-  ['tage', 'einheiten', 'tausch', 'tests', 'kurven'].forEach(k => {
+  ['tage', 'einheiten', 'tausch', 'tests', 'kurven', 'termine', 'steig', 'wochen', 'komm'].forEach(k => {
     r[k] = obj(S[k]); Object.keys(r[k]).forEach(i => { if (!r[k][i] || typeof r[k][i] !== 'object') delete r[k][i]; });
   });
   ['tage', 'kurven'].forEach(k => Object.keys(r[k]).forEach(d => { if (!F.gueltig(d)) delete r[k][d]; }));
@@ -85,7 +86,7 @@ F.WERTE = {
 };
 F.ARTEN = {
   kraft: { n: 'Kraft', c: 'kraft', plan: 1 }, rad: { n: 'Rennrad', c: 'rad', plan: 1 }, laufen: { n: 'Laufen', c: 'laufen', plan: 1 }, schwimmen: { n: 'Schwimmen', c: 'schwimmen', plan: 1 },
-  gehen: { n: 'Spaziergang', c: 'ruhe' }, ruhe: { n: 'Ruhe', c: 'ruhe' }, hockey: { n: 'Hockey', c: 'sonst' }, sonst: { n: 'Anderes', c: 'sonst' }
+  gehen: { n: 'Spaziergang', c: 'ruhe' }, ruhe: { n: 'Ruhe', c: 'ruhe' }, hockey: { n: 'Hockey', c: 'sonst' }, mobil: { n: 'Beweglichkeit', c: 'ruhe' }, sonst: { n: 'Anderes', c: 'sonst' }
 };
 F.GEFUEHL = [null, 'Schwer', 'Müde', 'Neutral', 'Gut', 'Sehr gut'];
 F.RPE = ['Ruhe', 'Sehr leicht', 'Leicht', 'Mäßig', 'Etwas anstrengend', 'Anstrengend', 'Deutlich anstrengend', 'Sehr anstrengend', 'Sehr hart', 'Extrem hart', 'Alles gegeben'];
@@ -123,14 +124,19 @@ F.ampel = (S, d) => {
   if (t.beine === 3) g.push({ f: 'gelb', t: 'Schwere Beine' });
   if (t.kater > 4) g.push({ f: 'gelb', t: 'Muskelkater ' + t.kater + ' von 10' });
   if (t.muede) g.push({ f: 'gelb', t: 'Sehr müde oder gestresst' });
-  /* Uhrwerte zählen nur als Trend über zwei Tage */
+  /* Beschwerden (Zyklus): p = privat, der Trainer sieht den Grund nicht */
+  const be = Math.max(t.be || 0, t.pg || 0); let stark = false; if ((t.bw || []).includes('s') && be >= 2) g.push({ f: 'rot', t: 'Schwindel' });
+  if (t.wie !== 'plan') { if (be >= 3 || t.wie === 'locker') { stark = true; g.push({ f: 'gelb', t: t.pg ? 'Persönlicher Grund' : be >= 3 ? 'Starke Beschwerden' : 'Heute nur locker', p: 1 }); } else if (be === 2) g.push({ f: 'gelb', t: t.pg ? 'Persönlicher Grund' : 'Beschwerden mittel', p: 1 }); }
+  /* Uhrwerte zählen nur als Trend über zwei Tage. In der Woche vor der Periode lösen sie allein kein Gelb aus. */
+  const nurUhr = !g.length && (t.uv || (F.zyklus && F.zyklus.vor(S, d))); let uv = false;
+  const uhr = (grund, sanft) => { if (!nurUhr) return g.push({ f: 'gelb', t: grund }); uv = true; h.push(sanft + (t.uv ? ' Das ändert den Plan heute nicht.' : ' Das ist in dieser Woche normal und ändert deinen Plan nicht.')); };
   const unter = x => { const v = F.wert(S, 'hfv', x), b = F.basis(S, 'hfv', d); return v !== null && b ? v < b.u : null; };
   const hoch = x => { const v = F.wert(S, 'rp', x), m = F.m7(S, 'rp', x); return v !== null && m !== null ? v >= m + 5 : null; };
-  if (unter(d)) { const b = F.basis(S, 'hfv', d); if (unter(g1)) g.push({ f: 'gelb', t: 'HFV seit 2 Tagen unter deinem Bereich (' + F.z(b.u) + ' bis ' + F.z(b.o) + ' ms)' }); else h.push('HFV heute unter deinem Bereich. Morgen noch einmal schauen.'); }
-  if (hoch(d)) { if (hoch(g1)) g.push({ f: 'gelb', t: 'Ruhepuls seit 2 Tagen mindestens 5 über deinem Schnitt' }); else h.push('Ruhepuls heute erhöht. Morgen noch einmal schauen.'); }
+  if (unter(d)) { const b = F.basis(S, 'hfv', d); if (unter(g1)) uhr('HFV seit 2 Tagen unter deinem Bereich (' + F.z(b.u) + ' bis ' + F.z(b.o) + ' ms)', 'HFV etwas niedriger.'); else h.push('HFV heute unter deinem Bereich. Morgen noch einmal schauen.'); }
+  if (hoch(d)) { if (hoch(g1)) uhr('Ruhepuls seit 2 Tagen mindestens 5 über deinem Schnitt', 'Ruhepuls etwas höher.'); else h.push('Ruhepuls heute erhöht. Morgen noch einmal schauen.'); }
   if (typeof t.schlaf === 'number' && t.schlaf >= 390 && t.schlaf < 420) { if (g.length) g.push({ f: 'gelb', t: 'Schlaf knapp (' + F.dauer(t.schlaf) + ')' }); else h.push('Schlaf etwas knapp. Passt, solange du dich gut fühlst.'); }
   const f = g.some(x => x.f === 'rot') ? 'rot' : g.length ? 'gelb' : 'gruen';
-  return { f, g, h };
+  return { f, g, h, stark, uv, privat: g.length > 0 && g.every(x => x.p) };
 };
 
 /* ---------- Puls ---------- */
@@ -141,8 +147,11 @@ F.ZONEN = [null, [50, 60, 'Sehr locker', 'Du könntest singen.'], [60, 70, 'Lock
 F.zpuls = (S, z) => { const m = F.maxpuls(S); return m && F.ZONEN[z] ? [Math.round(m.w * F.ZONEN[z][0] / 100), Math.round(m.w * F.ZONEN[z][1] / 100)] : null; };
 F.zoneVon = (S, p) => { const m = F.maxpuls(S); if (!m || !p) return null; const x = p / m.w * 100; return x < 50 ? 0 : x < 60 ? 1 : x < 70 ? 2 : x < 80 ? 3 : x < 90 ? 4 : 5; };
 /* Meter pro Herzschlag: steigt, wenn die Ausdauer besser wird */
-F.effizienz = e => e.km > 0 && e.puls > 0 && e.min > 0 ? e.km * 1000 / (e.min * e.puls) : null;
+F.effizienz = e => e.km > 0 && e.puls > 0 && e.min > 0 && e.k !== 'koppel' ? e.km * 1000 / (e.min * e.puls) : null;
 F.pace = e => e.km > 0 && e.min > 0 ? e.min * 60 / e.km : null;
+
+/* Zählt eine eingetragene Aktivität als Einheit des Plans? extra = zusätzlich zum Plan gemacht */
+F.zaehltE = e => !e.extra && (!!(F.ARTEN[e.art] && F.ARTEN[e.art].plan) || ['gehzug', 'rennen'].includes(e.k));
 
 /* ---------- Woche ---------- */
 F.woche = (S, mo) => {
@@ -150,8 +159,8 @@ F.woche = (S, mo) => {
   const ist = { n: 0, min: 0, last: 0, art: {}, extra: 0, ohneRpe: 0 }, soll = { n: 0, min: 0, last: 0 };
   tage.forEach(t => {
     t.e.forEach(e => {
-      const P = F.ARTEN[e.art] || F.ARTEN.sonst; ist.last += F.last(e) || 0; ist.art[e.art] = (ist.art[e.art] || 0) + (e.min || 0);
-      if (P.plan) { ist.n++; ist.min += e.min || 0; } else if (e.art !== 'gehen') ist.extra++;
+      ist.last += F.last(e) || 0; ist.art[e.art] = (ist.art[e.art] || 0) + (e.min || 0);
+      if (F.zaehltE(e)) { ist.n++; ist.min += e.min || 0; } else if (e.art !== 'gehen') ist.extra++;
       if (F.last(e) === null && e.art !== 'gehen') ist.ohneRpe++;
     });
     if (t.u && t.u.zaehlt) { soll.n++; soll.min += t.u.min; soll.last += t.u.min * t.u.rpe; }

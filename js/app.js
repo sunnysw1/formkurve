@@ -3,7 +3,7 @@
 'use strict';
 const F = globalThis.F, A = F.A, { $, $$ } = F.form, auf = F.auf;
 
-F.STAND = 'Probeversion 5 vom 29.12.2026';
+F.STAND = 'Probeversion 6 vom 30.12.2026';
 /* ---------- Gestaltung ---------- */
 F.thema = () => {
   const E = A.S ? A.S.einst : { farbe: 'rosa', modus: 'hell' }, r = document.documentElement; r.dataset.farbe = F.FARBEN[E.farbe] ? E.farbe : 'rosa'; r.dataset.modus = E.modus === 'dunkel' ? 'dunkel' : 'hell'; F.umkleiden();
@@ -13,10 +13,12 @@ F.thema = () => {
 /* ---------- Seite zeichnen ---------- */
 const diagramme = r => $$('[data-dia]', r).forEach(e => { const k = e.dataset.dia; if (k === 'kurve' && A.kurve) F.kurve(e, A.kurve); if (k === 'acht') F.saeulen(e, A.saeulen); if (k === 'last' && A.last) F.saeulen(e, A.last); if (k === 'tag' && A.tagk) F.tagkurve(e, A.tagk); if (k === 'eff' && A.eff) F.kurve(e, A.eff[e.dataset.x]); });
 let tag = '';
+/* die laufende Planwoche festhalten, damit Änderungen nie die Vergangenheit umschreiben */
+const planen = () => { if (A.S && !A.nur && F.planMerken(A.S)) F.sichern(true); };
 F.zeige = () => {
   const s = $('#seite'), l = $('#leiste'), y = scrollY, h = s.offsetHeight; document.body.classList.toggle('ohne', !A.S); l.hidden = !A.S; tag = F.heute();
-  if (!A.S) { s.className = ''; s.innerHTML = F.willkommen(); F.beleben(s, { profil: { plan: 'bein' } }); F.pille(); F.aufraeumen(); return; }
-  const { klasse, html } = F.seiten[A.tab](); s.style.minHeight = h + 'px'; s.className = klasse; s.innerHTML = html; diagramme(s); s.style.minHeight = '';
+  if (A.S && !A.nur) planen(); if (!A.S) { s.className = ''; s.innerHTML = F.willkommen(); F.beleben(s, { profil: { plan: 'bein' } }); F.pille(); F.aufraeumen(); return; }
+  const { klasse, html } = F.seiten[A.tab](); s.style.minHeight = h + 'px'; s.className = klasse; s.innerHTML = html; diagramme(s); s.style.minHeight = ''; const wo = $('.wochen.viele [aria-pressed=true]', s); if (wo) wo.parentElement.scrollLeft = wo.offsetLeft - (wo.parentElement.clientWidth - wo.offsetWidth) / 2;
   $$('button', l).forEach(b => b.dataset.x === A.tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   if (Math.abs(scrollY - y) > 1) scrollTo(0, y); const w = $('.rutsche [aria-pressed=true]', s); if (w && A.tab === 'verlauf') { const p = w.parentElement; p.scrollLeft = w.offsetLeft - (p.clientWidth - w.offsetWidth) / 2; }
   F.beleben(s, A.S); F.pille(); F.aufraeumen();
@@ -27,11 +29,11 @@ let rz = 0, breite = innerWidth; addEventListener('resize', () => { if (innerWid
 /* ---------- Knöpfe der Hauptseiten ---------- */
 const heute = () => F.heute();
 Object.assign(F.akt, {
-  tab: (el, t) => { if (t === A.tab) { scrollTo({ top: 0, behavior: F.still() ? 'auto' : 'smooth' }); if (t === 'plan') { A.wo = null; A.planSicht = 'woche'; } if (t === 'logbuch') { A.logTag = null; A.logSicht = 'tag'; } } F.gehe(t); },
+  tab: (el, t) => { if (t === A.tab) { scrollTo({ top: 0, behavior: F.still() ? 'auto' : 'smooth' }); if (t === 'plan') { A.wo = null; A.planSicht = 'woche'; } if (t === 'logbuch') { A.logTag = null; A.logSicht = 'tage'; A.logWochen = 3; A.logFilter = ''; A.logSuche = ''; A.logSucht = false; } } F.gehe(t); },
   checkin: (el, d) => auf.checkin(d || heute()), einheit: (el, d) => auf.einheit(d), heuteEinheit: () => auf.einheit(heute()), eintrag: (el, d) => auf.eintrag(d || heute()), eintragHeute: () => auf.eintrag(heute()),
   nachtragen: (el, d) => auf.nachtragen(d || heute(), !!el.dataset.frei), wert: (el, k) => { A.wert = k; A.gewaehlt = true; F.alleZu(); F.gehe('verlauf'); }, wertwahl: (el, k) => { A.wert = k; A.gewaehlt = true; F.zeige(); }, spanne: (el, n) => { A.spanne = +n; F.zeige(); },
   planSicht: (el, k) => { A.planSicht = k; F.zeige(); }, planwoche: (el, n) => { A.wo = +n; A.planSicht = 'woche'; F.zeige(); }, bibAmpel: (el, v) => { A.bibAmpel = v; F.zeige(); }, bibArt: (el, v) => { A.bibArt = v; F.zeige(); },
-  logSicht: (el, k) => { A.logSicht = k; F.zeige(); }, pulstag: (el, d) => { A.pulsTag = d; A.wert = 'puls'; A.gewaehlt = true; if (A.tab !== 'verlauf') F.gehe('verlauf'); else F.zeige(); }, logtag: (el, d) => { A.logTag = d > heute() ? heute() : d; F.zeige(); }, logoeffnen: (el, d) => { A.logTag = d; A.logSicht = 'tag'; F.zeige(); scrollTo(0, 0); }, logmonat: (el, m) => { A.logMonat = m; F.zeige(); }
+  logSicht: (el, k) => { A.logSicht = k; A.logWochen = 3; F.zeige(); }, pulstag: (el, d) => { A.pulsTag = d; A.wert = 'puls'; A.gewaehlt = true; if (A.tab !== 'verlauf') F.gehe('verlauf'); else F.zeige(); }, logtag: (el, d) => { A.logTag = d > heute() ? heute() : d; F.zeige(); }, logmonat: (el, m) => { A.logMonat = m; F.zeige(); }
 });
 
 /* ---------- Speichern und Abgleich ---------- */
@@ -60,7 +62,7 @@ addEventListener('storage', e => { if (e.key === 'form.p.' + A.pid && e.newValue
 
 /* ---------- Start ---------- */
 [['heute', 'Heute'], ['plan', 'Plan'], ['verlauf', 'Verlauf'], ['logbuch', 'Logbuch']].forEach(([k, n]) => { $('#leiste [data-x=' + k + ']').innerHTML = F.ic(k) + n; });
-const neuesBeispiel = () => { const alt = A.S; A.S = F.beispiel(alt.profil.plan, { farbe: alt.einst.farbe, modus: alt.einst.modus, ton: alt.einst.ton, kacheln: alt.einst.kacheln }); F.sichern(true); };
+const neuesBeispiel = () => { const alt = A.S; A.S = F.beispiel(alt.profil.plan, { farbe: alt.einst.farbe, modus: alt.einst.modus, ton: alt.einst.ton, kacheln: alt.einst.kacheln }, alt.profil.ziel === (alt.profil.plan === 'bein' ? 'laufen' : 'triathlon') ? undefined : alt.profil.ziel || 'feld'); F.sichern(true); };
 /* Offline-Dienst: nur in der eigenständigen App. Neue Fassungen werden angeboten, nie mitten im Training geladen. */
 const dienst = () => {
   if (!F.eigenstaendig || !('serviceWorker' in navigator) || !$('link[rel=manifest]')) return; const D = navigator.serviceWorker, war = !!D.controller; let neu = false;
@@ -80,7 +82,7 @@ F.start = alt => {
   alt = alt && typeof alt === 'object' ? alt : {}; if (alt.S && !F.geraet.fest()) { F.geraet.setzProfile(alt.profile || []); F.geraet.setzAktiv(alt.pid); F.geraet.sichern(alt.pid, alt.S); }
   let id = F.geraet.aktiv(); if (id && !F.geraet.profile().some(p => p.id === id)) id = null; if (!id) { const p = F.geraet.profile()[0]; id = p ? p.id : null; }
   A.pid = id; A.S = id ? F.geraet.laden(id) : null; if (id && !A.S) A.pid = null; if (A.S && A.S.demo && A.S.demo !== heute()) neuesBeispiel(); if (A.S && F.seiten[alt.tab]) A.tab = alt.tab;
-  F.thema(); F.zeige(); document.documentElement.classList.add('bereit'); if (A.S && alt.form) try { zurueck(alt.form); } catch (e) {}
+  planen(); F.thema(); F.zeige(); document.documentElement.classList.add('bereit'); if (A.S && alt.form) try { zurueck(alt.form); } catch (e) {}
   if (A.S) { F.liveWieder(); F.eigen.laden(A.pid).then(() => { if (F.eigen.liste(A.pid).length) F.neu(); }); F.abgleichBald(1200); F.garmin.anstossen(2500); }
   dienst(); try { navigator.storage && navigator.storage.persist && F.eigenstaendig && navigator.storage.persist(); } catch (e) {}
 };
