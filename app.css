@@ -231,7 +231,7 @@ a.taste{text-decoration:none}a.taste.zweit{color:var(--at)}
 #leiste button[aria-current=page]{color:var(--at);font-weight:660}
 #laeuft{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(86px + env(safe-area-inset-bottom,0px));width:calc(100% - 28px);max-width:430px;z-index:19;border-radius:99px;background:var(--tinte);color:var(--b2);display:flex;align-items:center;gap:12px;padding:8px 8px 8px 18px;box-shadow:0 12px 28px rgb(var(--sch)/.34);font-weight:640}
 #laeuft b{font-size:18px}#laeuft .taste{width:auto;min-height:40px;padding:6px 16px;font-size:15px;box-shadow:none}
-body.mitlauf{--unten:calc(158px + env(safe-area-inset-bottom,0px))}
+body.mitlauf{--unten:calc(158px + env(safe-area-inset-bottom,0px))}body.mitlauf #meldung{bottom:calc(164px + env(safe-area-inset-bottom,0px))}
 
 /* ---------- Ebenen ---------- */
 .ebene{position:fixed;inset:0;z-index:40;overflow-y:auto;overscroll-behavior:contain;background:linear-gradient(175deg,var(--b1) 0,var(--b2) 38%,var(--b3) 72%,var(--b4) 100%);transform:translateY(14px);opacity:0;transition:transform .24s cubic-bezier(.2,.8,.2,1),opacity .18s}
@@ -382,7 +382,7 @@ img[data-roh]{opacity:0}
 .wochen button i{width:100%;height:4px;border-radius:9px;background:var(--spur)}.wochen i.war{background:color-mix(in srgb,var(--a) 38%,transparent)}.wochen i.an{background:var(--a)}
 .wochen button[aria-pressed=true]{color:var(--at);font-weight:720}
 .karte.schmalrand{padding:10px 0}
-.wochen.viele{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding:0 14px;scroll-padding:0 40%}.wochen.viele::-webkit-scrollbar{display:none}.wochen.viele button{flex:0 0 42px}
+.wochen.viele{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding:0 14px;scroll-padding:0 40%}.wochen.viele::-webkit-scrollbar{display:none}.wochen.viele button{flex:1 0 40px}
 .zeile .haupt small.dazu{display:flex;align-items:center;gap:5px;color:var(--sonst-t)}.dazu .ic{width:13px;height:13px}
 
 /* Ja oder noch nicht */

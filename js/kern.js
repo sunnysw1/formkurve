@@ -47,7 +47,7 @@ F.SUPP = ['Vitamin D', 'Magnesium', 'Omega-3'];
 F.GEW = ['Genug getrunken', 'Rund ums Training gegessen', 'Gedehnt oder mobilisiert', 'Koffein am Nachmittag', 'Lange am Handy vor dem Schlafen'];
 F.leer = () => ({
   v: F.FASSUNG,
-  profil: { name: '', jahr: null, groesse: null, gewicht: null, maxpuls: null, plan: 'bein', fall: 'A', lauf: false, start: F.montag(F.heute()), ziel: '', zielD: '', zielS: 'sprint', basis: {}, tage: 6, z: 0 },
+  profil: { name: '', jahr: null, groesse: null, gewicht: null, maxpuls: null, plan: 'bein', fall: 'A', lauf: false, start: F.montag(F.heute()), seit: '', ziel: '', zielD: '', zielS: 'sprint', basis: {}, tage: 6, z: 0 },
   einst: { farbe: 'rosa', modus: 'hell', figur: '', ton: true, kacheln: ['rp', 'hfv', 'bb', 'schritte'], supp: [...F.SUPP], gew: [...F.GEW], z: 0 },
   tage: {}, einheiten: {}, tausch: {}, tests: {}, kurven: {}, termine: {}, steig: {}, wochen: {}, komm: {}, zyklus: {}, live: null
 });
@@ -59,7 +59,7 @@ F.heil = roh => {
   r.profil.start = F.montag(r.profil.start);
   if (!['bein', 'schulter'].includes(r.profil.plan)) r.profil.plan = 'bein';
   if (!['A', 'B', 'C'].includes(r.profil.fall)) r.profil.fall = 'A';
-  if (!['', 'feld', 'laufen', 'triathlon'].includes(r.profil.ziel)) r.profil.ziel = ''; if (!F.gueltig(r.profil.zielD || '')) r.profil.zielD = ''; r.profil.basis = obj(r.profil.basis); r.profil.tage = F.klemm(+r.profil.tage || 6, 3, 6); r.zyklus = obj(S.zyklus);
+  if (!['', 'feld', 'laufen', 'triathlon'].includes(r.profil.ziel)) r.profil.ziel = ''; if (!F.gueltig(r.profil.zielD || '')) r.profil.zielD = ''; if (!F.gueltig(r.profil.seit || '')) r.profil.seit = ''; r.profil.basis = obj(r.profil.basis); r.profil.tage = F.klemm(+r.profil.tage || 6, 3, 6); r.zyklus = obj(S.zyklus);
   ['kacheln', 'supp', 'gew'].forEach(k => { if (!Array.isArray(r.einst[k])) r.einst[k] = L.einst[k]; });
   ['tage', 'einheiten', 'tausch', 'tests', 'kurven', 'termine', 'steig', 'wochen', 'komm'].forEach(k => {
     r[k] = obj(S[k]); Object.keys(r[k]).forEach(i => { if (!r[k][i] || typeof r[k][i] !== 'object') delete r[k][i]; });

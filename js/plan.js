@@ -143,9 +143,11 @@ F.laufstufe = (S, d) => {
 
 /* ---------- Woche und Tag im Plan ---------- */
 F.planwoche = (S, d) => Math.floor(F.abstand(S.profil.start, F.montag(d)) / 7) + 1;
+/* Tage der ersten Woche, bevor es das Profil gab: Da konnte nichts ausfallen */
+F.vorStart = (S, d) => !!S.profil.seit && d < S.profil.seit;
 /* geplante Einheit ohne Ampel, aber mit Tausch und Status */
 F.roh = (S, d) => {
-  const w = F.planwoche(S, d); if (w < 1) return null;
+  const w = F.planwoche(S, d); if (w < 1) return null; if (F.vorStart(S, d)) return { k: 'ruhe', m: 0, x: {}, w, von: null, ersatz: '', getauscht: false };
   const t = S.tausch[d], i = F.wt(d), zi = F.ziel(S) !== 'feld', P = zi ? F.zw(S, w).p : F.MUSTER[S.profil.plan][Math.min(w, F.WOCHEN) - 1]; let [k, m, x] = P[i]; x = { ...(x || {}) };
   if (t && !t.weg && F.TYP[t.k]) { k = t.k; m = t.m || m; x = { ...(t.x || {}) }; }
   const von = t && !t.weg ? P[i] : null, bein = S.profil.plan === 'bein';
