@@ -5,7 +5,8 @@
 const F = globalThis.F, { ic, esc } = F, A = F.A, { $ } = F.form, { kopf } = F.kopfzeilen;
 const sek = () => F.jetzt() / 1000;
 /* stand: aus, waehlt, verbindet, an, sucht */
-const P = F.puls = { stand: 'aus', name: '', p: null, t: 0, sitzt: true, spur: [] };
+const P = F.puls = { stand: 'aus', name: '', p: null, t: 0, sitzt: true, spur: [], rr: [] };
+P.hfv = () => F.rmssd(P.rr.map(x => x[1]));
 let g = null, will = false, uhr = 0, n = 0, probe = 0, blatt = null;
 
 /* ---------- Geht das hier? In Claude und in Safari ist Bluetooth für Seiten gesperrt. ---------- */
@@ -16,13 +17,14 @@ P.an = () => P.stand !== 'aus';
 P.schnitt = s => { const t = sek(), l = P.spur.filter(x => t - x[0] <= s); return l.length ? l.reduce((a, x) => a + x[1], 0) / l.length : null; };
 
 /* ---------- Messwert lesen: Bit 0 sagt, ob der Puls ein oder zwei Bytes hat, Bit 1 und 2 sagen, ob der Sensor anliegt ---------- */
-F.pulsLesen = d => { const f = d.getUint8(0); return { p: f & 1 ? d.getUint16(1, true) : d.getUint8(1), sitzt: f & 4 ? !!(f & 2) : true }; };
+/* Brustgurte schicken zusätzlich die Abstände zwischen den Schlägen (Bit 4). Garmin-Uhren tun das beim Senden nicht. */
+F.pulsLesen = d => { const f = d.getUint8(0), b = f & 1 ? 2 : 1, rr = []; if (f & 16) for (let o = 1 + b + (f & 8 ? 2 : 0); o + 1 < d.byteLength; o += 2) rr.push(Math.round(d.getUint16(o, true) / 1.024)); return { p: f & 1 ? d.getUint16(1, true) : d.getUint8(1), sitzt: f & 4 ? !!(f & 2) : true, rr }; };
 const schlag = p => {
-  if (!(p > 25 && p < 240)) return; const t = sek(), dt = P.t ? F.klemm(t - P.t, 0, 5) : 1; P.p = p; P.t = t; P.sitzt = true; P.spur.push([t, p]); while (P.spur.length && t - P.spur[0][0] > 75) P.spur.shift();
+  if (!(p > 25 && p < 240)) return; const t = sek(), dt = P.t ? F.klemm(t - P.t, 0, 5) : 1; P.p = p; P.t = t; P.sitzt = true; P.spur.push([t, p]); while (P.spur.length && t - P.spur[0][0] > 75) P.spur.shift(); F.pulsTag && F.pulsTag(p);
   F.pulsBuchen && F.pulsBuchen(p, dt); werte();
 };
 F.herzschlag = schlag;
-const wert = e => { const d = e.target.value; if (!d || d.byteLength < 2) return; const m = F.pulsLesen(d); P.sitzt = m.sitzt; if (m.sitzt) schlag(m.p); };
+const wert = e => { const d = e.target.value; if (!d || d.byteLength < 2) return; const m = F.pulsLesen(d); P.sitzt = m.sitzt; if (m.rr.length) { const t = sek(); m.rr.forEach(x => P.rr.push([t, x])); while (P.rr.length && t - P.rr[0][0] > 60) P.rr.shift(); } if (m.sitzt) schlag(m.p); };
 
 /* ---------- Verbinden, dranbleiben, trennen ---------- */
 const frist = (p, s) => { let u; return Promise.race([p, new Promise((_, nein) => { u = setTimeout(() => nein(Object.assign(new Error('zu lange'), { name: 'Frist' })), s * 1000); })]).finally(() => clearTimeout(u)); };
@@ -39,7 +41,7 @@ const nochmal = () => {
 const ab = () => { if (!will || !g || P.stand === 'verbindet' || P.stand === 'sucht') return; setz('sucht'); nochmal(); };
 P.trennen = () => {
   will = false; clearTimeout(uhr); clearInterval(probe); probe = 0; n = 0; const alt = g; g = null; if (alt) { try { alt.removeEventListener('gattserverdisconnected', ab); } catch (e) {} try { alt.gatt.disconnect(); } catch (e) {} }
-  Object.assign(P, { name: '', p: null, t: 0, sitzt: true, spur: [] }); setz('aus');
+  Object.assign(P, { name: '', p: null, t: 0, sitzt: true, spur: [], rr: [] }); setz('aus');
 };
 /* Muss direkt aus dem Fingertipp kommen, sonst zeigt der Browser keine Geräteliste */
 P.verbinden = async alle => {
@@ -68,7 +70,7 @@ const SENDEN = ['Leg die Uhr an und warte, bis sie deinen Puls zeigt.', 'Halte d
 const demoknopf = c => A.S && A.S.demo ? `<button type="button" class="taste ${c}" data-a="pulsBeispiel">Mit Beispielpuls ansehen</button>` : '';
 const inhalt = () => {
   const h = P.huerde(), s = P.stand;
-  if (s === 'an' || s === 'sucht') return `${kopf('Puls live')}<div class="karte stapel puls"><div class="reihe weit"><span class="reihe" style="gap:12px"><span class="schlaegt" id="pu-h">${ic('herz')}</span><span class="zahl" style="font-size:52px"><b id="pu-z">–</b><small>bpm</small></span></span><span class="chip" id="pu-c" hidden></span></div><canvas id="pu-k" role="img" aria-label="Puls der letzten Minute"></canvas><p class="klein leise" id="pu-n" role="status"></p></div><p class="hinweis">${ic('info')}<span>Lass die App offen und den Bildschirm an, sonst hört die Anzeige auf.</span></p><button type="button" class="taste" data-a="zu">Fertig</button><button type="button" class="taste zweit" data-a="pulsAus">Trennen</button>`;
+  if (s === 'an' || s === 'sucht') return `${kopf('Puls live')}<div class="karte stapel puls"><div class="reihe weit"><span class="reihe" style="gap:12px"><span class="schlaegt" id="pu-h">${ic('herz')}</span><span class="zahl" style="font-size:52px"><b id="pu-z">–</b><small>bpm</small></span></span><span class="chip" id="pu-c" hidden></span></div><canvas id="pu-k" role="img" aria-label="Puls der letzten Minute"></canvas><p class="klein leise" id="pu-n" role="status"></p><p class="klein" id="pu-v" hidden></p></div><p class="hinweis">${ic('info')}<span>Lass die App offen und den Bildschirm an, sonst hört die Anzeige auf.</span></p><button type="button" class="taste" data-a="zu">Fertig</button><button type="button" class="taste zweit" data-a="pulsAus">Trennen</button>`;
   if (s === 'waehlt' || s === 'verbindet') return `${kopf('Puls live')}<div class="karte stapel mitte" role="status"><span class="schlaegt laut">${ic('herz')}</span><p class="fett">${s === 'waehlt' ? 'Wähle deine Uhr in der Liste aus.' : `Verbinde mit ${esc(P.name || 'deiner Uhr')} …`}</p></div><button type="button" class="taste zweit" data-a="pulsAus">Abbrechen</button>`;
   if (h === 'claude') return `${kopf('Puls live')}<p>Hier in Claude ist Bluetooth gesperrt. In der eigenen App verbindest du an dieser Stelle deine Garmin oder einen Brustgurt.</p><div class="karte">${liste(SENDEN)}</div>${demoknopf('')}`;
   if (h === 'iphone') return `${kopf('Puls live')}<p>Safari darf sich nicht mit Uhren verbinden. Im kostenlosen Browser Bluefy geht es.</p><div class="karte">${liste(['Lade im App Store „Bluefy – Web BLE Browser“.', 'Kopiere die Adresse dieser App und öffne sie in Bluefy.', globalThis.FORM_SERVER ? 'Melde dich dort mit deinem Code an. Dann sind deine Daten da.' : 'Leg dort dein Profil an oder lies deine Sicherung ein.'])}</div><button type="button" class="taste" data-a="kopieren" data-x="${esc(location.origin + location.pathname)}">Adresse kopieren</button>${demoknopf('zweit')}`;
@@ -80,7 +82,7 @@ let takt = 0;
 const werte = () => {
   const r = blatt && blatt.isConnected ? blatt : null, e = r && $('#pu-z', r); if (!e) return; const p = P.jetzt(), zo = p ? F.zoneVon(A.S, p) : null, c = $('#pu-c', r), h = $('#pu-h', r);
   e.textContent = p || '–'; c.hidden = zo === null; if (zo !== null) c.textContent = zo ? 'Zone ' + zo + ', ' + F.ZONEN[zo][2].toLowerCase() : 'Ruhe'; h.classList.toggle('laut', !!p); if (p && Math.abs(60 / p - (takt || 0)) > .05) h.style.setProperty('--takt', (takt = 60 / p).toFixed(2) + 's');
-  $('#pu-n', r).textContent = P.stand === 'sucht' ? 'Verbindung weg. Ich versuche es weiter.' : p ? (P.name === 'Beispielpuls' ? 'Beispielpuls, keine echte Messung' : 'Verbunden' + (P.name ? ' mit ' + P.name : '')) : P.sitzt ? 'Verbunden. Warte auf den ersten Wert.' : 'Verbunden, aber der Sensor liegt nicht an.'; linie($('#pu-k', r));
+  $('#pu-n', r).textContent = P.stand === 'sucht' ? 'Verbindung weg. Ich versuche es weiter.' : p ? (P.name === 'Beispielpuls' ? 'Beispielpuls, keine echte Messung' : 'Verbunden' + (P.name ? ' mit ' + P.name : '')) : P.sitzt ? 'Verbunden. Warte auf den ersten Wert.' : 'Verbunden, aber der Sensor liegt nicht an.'; linie($('#pu-k', r)); const v = P.hfv(), ve = $('#pu-v', r); ve.hidden = v === null; if (v !== null) ve.innerHTML = `<b class="fett">HFV jetzt ${v} ms</b> <span class="leise">aus der letzten Minute. Aussagekräftig nur im Sitzen oder Liegen.</span>`;
 };
 /* die letzte Minute als Linie */
 const linie = c => {

@@ -52,7 +52,8 @@ const ausdauerTakt = L => {
   let v = 0; $$('.ablauf i', fenster).forEach((e, i) => { e.style.setProperty('--p', F.klemm((q.pos - v) / L.bl[i].s, 0, 1) * 100 + '%'); v += L.bl[i].s; });
   const n = L.bl[B.i + 1]; setz('l-d', B.b ? (n ? 'Danach: ' + n.n + ', ' + (n.s % 60 ? F.uhr(n.s) : n.s / 60) + ' min' : 'Letzter Abschnitt') : '');
   const m = $('#l-ab', fenster), z1 = an ? 'pause' : 'start'; if (m.dataset.i !== z1) { m.dataset.i = z1; m.innerHTML = ic(z1); m.setAttribute('aria-label', an ? 'Pause' : bereit ? 'Los geht es' : 'Weiter'); setz('l-abt', an ? 'Pause' : bereit ? 'Los' : 'Weiter'); setz('l-e', bereit ? 'Abbrechen' : 'Beenden'); }
-  const sn = [L.gps, F.puls.stand, L.sport, bereit].join(); if (sig !== sn) { sig = sn; $('#l-s', fenster).innerHTML = (F.eigenstaendig && navigator.geolocation && ['rad', 'laufen', 'gehen'].includes(L.sport) ? `<button type="button" class="wahl" data-a="gps" aria-pressed="${!!L.gps}">${ic('ort', 'k')}Strecke messen</button>` : '') + (L.sport !== 'schwimmen' ? F.puls.knopf() : ''); }
+  const sn = [L.gps, F.puls.stand, L.sport, bereit].join(); if (sig !== sn) { sig = sn; $('#l-s', fenster).innerHTML = (F.eigenstaendig && navigator.geolocation && ['rad', 'laufen', 'gehen'].includes(L.sport) ? `<button type="button" class="wahl" data-a="gps" aria-pressed="${!!L.gps}">${ic('ort', 'k')}Strecke messen</button>` : '') + (L.sport !== 'schwimmen' ? F.puls.knopf() : '') + '<span class="chip" id="l-b" hidden></span>'; }
+  const la = L.hf ? F.pulslast(L.hf.z) : 0, lb = $('#l-b', fenster); if (lb) { lb.hidden = !la; if (la) setz('l-b', 'Belastung ' + z(la)); }
   if (an && L.letzter !== undefined && B.i !== L.letzter) brumm(B.b ? [160, 90, 160] : [240, 120, 240]); L.letzter = B.i;
 };
 F.akt.liveAb = () => { const L = A.S.live; wecken(); if (L.seit) { halten(L); bildschirm(false); } else { if (!L.start) L.start = F.jetzt(); L.seit = sek(); L.letzter = block(L, L.pos).i; bildschirm(true); if (L.gps) messen(L); } planen(); F.sichern(true); laufen(); ticken(); };
@@ -216,7 +217,7 @@ F.akt.liveFertig = () => {
   const e = { id: F.id(), d: L.d, k: L.k, n: L.n, soll: L.min, ampel: L.ampel || undefined, start: L.start || F.jetzt(), quelle: 'live', schmerz: L.schmerz || 0 };
   const H = L.hf, hf = H && H.n > 30 ? { puls: Math.round(H.s / H.n), pmax: H.max, kurve: [...H.k, ...(H.b[2] ? [[H.b[0] / 2, Math.round(H.b[1] / H.b[2])]] : [])].slice(-240) } : null;
   if (L.art === 'kraft') Object.assign(e, hf || {}, { art: 'kraft', min: zeitKraft(L), kraft: L.ueb.filter(x => x.fertig.length || x.weg).map(x => ({ k: x.k, plan: x.plan, s: x.fertig })) });
-  else { Object.assign(e, { art: L.sport, min: Math.max(1, Math.round(L.echt / 60)), stufe: L.stufe, km: L.km > .05 ? Math.round(L.km * 100) / 100 : undefined, test: L.testkm > .5 ? Math.round(L.testkm * 100) / 100 : undefined }); if (hf) Object.assign(e, hf, { zonen: H.z.map(Math.round) }); }
+  else { Object.assign(e, { art: L.sport, min: Math.max(1, Math.round(L.echt / 60)), stufe: L.stufe, km: L.km > .05 ? Math.round(L.km * 100) / 100 : undefined, test: L.testkm > .5 ? Math.round(L.testkm * 100) / 100 : undefined }); if (hf) Object.assign(e, hf, { zonen: H.z.map(Math.round), plast: F.pulslast(H.z) || undefined }); }
   auf.aktivForm(e, { titel: 'Wie war es?', live: true, u: { test: L.test }, fertig: x => { S.live = null; if (F.puls.an()) F.puls.trennen(); F.sichern(); F.alleZu(); F.zeige(); ticken(); auf.geschafft(x); } });
 };
 auf.geschafft = e => {

@@ -34,6 +34,15 @@ F.beispiel = (plan, einst) => {
     if (i > 0 && d >= S.profil.start && !(i === 47)) { const u = F.einheit(S, d), wo = F.planwoche(S, d); if (u && u.zaehlt && !(wo === 1 && w === 4)) neu(d, u.art === 'kraft' ? kraft(d, u, wo) : ausdauer(d, u, .01 + wo * .008, u.art !== 'schwimmen')); else if (u && u.k === 'gehen' && zuf() > .4) neu(d, { art: 'gehen', k: 'gehen', n: 'Spaziergang', min: um(u.min, 6, 20, 70), km: 3.1, rpe: 1 }); if (wo === 1 && w === 3) neu(d, { art: 'hockey', n: 'Hockeytraining', min: 75, rpe: 5 }); }
   }
   Object.assign(S.tage[heute], { sp: 78, schlaf: 432, tief: 79, rem: 98, leicht: 255, wach: 14, wachx: 2, rp: 54, hfv: 52, bb: 64, stress: 31, schritte: 6420, beine: 2, kater: 1, schmerz: 0, check: ts(heute, 7, 10), z: ts(heute, 7, 10) }); ['ort', 'warn', 'muede', 'buch', 'gef', 'gew', 'supp', 'notiz'].forEach(k => delete S.tage[heute][k]);
+  /* Puls über den Tag für die letzten zwei Wochen, bis zur jetzigen Uhrzeit */
+  for (let i = 14; i >= 0; i--) { const d = F.plus(heute, -i), t = S.tage[d]; if (!t.schlaf) continue; t.auf = um(405 + (F.wt(d) > 4 ? 65 : 0), 12, 350, 520); t.ein = t.auf - t.schlaf - (t.wach || 0); }
+  for (let i = 13; i >= 0; i--) {
+    const d = F.plus(heute, -i), t = S.tage[d], m = S.tage[F.plus(d, 1)] || {}, rp = t.rp || 56, E = F.einheitenAm(S, d).filter(e => e.start).map(e => { const x = new Date(e.start), a = x.getHours() * 60 + x.getMinutes(); return { ...e, a, b: a + e.min }; }), g = []; let v = rp + 5;
+    for (let j = 0; j < 288; j++) { const mi = j * 5 + 2; if (!i && ts(d, 0) + mi * 6e4 > F.jetzt()) break;
+      const ruht = mi < (t.auf || 400) || (typeof m.ein === 'number' && m.ein < 0 ? mi > 1440 + m.ein : mi > 1365), e = E.find(x => mi >= x.a && mi < x.b), nach = E.filter(x => mi >= x.b).reduce((s, x) => s + 24 * Math.exp(-(mi - x.b) / 28), 0);
+      v += ((e ? { kraft: 116 + 9 * Math.sin(mi), schwimmen: 131, hockey: 147, gehen: 96 }[e.art] || 128 : ruht ? rp + 2 + 3 * Math.sin(mi / 57) + (mi < 90 ? 5 : 0) : rp + 22 + 7 * Math.sin((mi - 400) / 93) + 5 * Math.sin(mi / 31) + nach) - v) * .5 + norm() * (ruht ? 1.1 : 3); g[j] = e && e.kurve ? 0 : F.klemm(v, rp - 2, 190); }
+    S.kurven[d] = { g: F.kurveZu(g), z: 1 };
+  }
   (bein ? [['plank', 42, 74], ['plank', 9, 90], ['hipthrust', 40, 60], ['hipthrust', 8, 70]] : [['sprint20', 42, 3.62], ['sprint20', 9, 3.55], ['yoyo', 41, 1120], ['yoyo', 8, 1240]]).forEach(([art, i, v], j) => { S.tests['t' + j] = { art, v, d: F.plus(heute, -i), z: 1 }; });
   return S;
 };

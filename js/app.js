@@ -11,7 +11,7 @@ F.thema = () => {
 };
 
 /* ---------- Seite zeichnen ---------- */
-const diagramme = r => $$('[data-dia]', r).forEach(e => { const k = e.dataset.dia; if (k === 'kurve' && A.kurve) F.kurve(e, A.kurve); if (k === 'acht') F.saeulen(e, A.saeulen); if (k === 'last' && A.last) F.saeulen(e, A.last); if (k === 'eff' && A.eff) F.kurve(e, A.eff[e.dataset.x]); });
+const diagramme = r => $$('[data-dia]', r).forEach(e => { const k = e.dataset.dia; if (k === 'kurve' && A.kurve) F.kurve(e, A.kurve); if (k === 'acht') F.saeulen(e, A.saeulen); if (k === 'last' && A.last) F.saeulen(e, A.last); if (k === 'tag' && A.tagk) F.tagkurve(e, A.tagk); if (k === 'eff' && A.eff) F.kurve(e, A.eff[e.dataset.x]); });
 let tag = '';
 F.zeige = () => {
   const s = $('#seite'), l = $('#leiste'), y = scrollY, h = s.offsetHeight; document.body.classList.toggle('ohne', !A.S); l.hidden = !A.S; tag = F.heute();
@@ -31,7 +31,7 @@ Object.assign(F.akt, {
   checkin: (el, d) => auf.checkin(d || heute()), einheit: (el, d) => auf.einheit(d), heuteEinheit: () => auf.einheit(heute()), eintrag: (el, d) => auf.eintrag(d || heute()), eintragHeute: () => auf.eintrag(heute()),
   nachtragen: (el, d) => auf.nachtragen(d || heute(), !!el.dataset.frei), wert: (el, k) => { A.wert = k; A.gewaehlt = true; F.alleZu(); F.gehe('verlauf'); }, wertwahl: (el, k) => { A.wert = k; A.gewaehlt = true; F.zeige(); }, spanne: (el, n) => { A.spanne = +n; F.zeige(); },
   planSicht: (el, k) => { A.planSicht = k; F.zeige(); }, planwoche: (el, n) => { A.wo = +n; A.planSicht = 'woche'; F.zeige(); }, bibAmpel: (el, v) => { A.bibAmpel = v; F.zeige(); }, bibArt: (el, v) => { A.bibArt = v; F.zeige(); },
-  logSicht: (el, k) => { A.logSicht = k; F.zeige(); }, logtag: (el, d) => { A.logTag = d > heute() ? heute() : d; F.zeige(); }, logoeffnen: (el, d) => { A.logTag = d; A.logSicht = 'tag'; F.zeige(); scrollTo(0, 0); }, logmonat: (el, m) => { A.logMonat = m; F.zeige(); }
+  logSicht: (el, k) => { A.logSicht = k; F.zeige(); }, pulstag: (el, d) => { A.pulsTag = d; A.wert = 'puls'; A.gewaehlt = true; if (A.tab !== 'verlauf') F.gehe('verlauf'); else F.zeige(); }, logtag: (el, d) => { A.logTag = d > heute() ? heute() : d; F.zeige(); }, logoeffnen: (el, d) => { A.logTag = d; A.logSicht = 'tag'; F.zeige(); scrollTo(0, 0); }, logmonat: (el, m) => { A.logMonat = m; F.zeige(); }
 });
 
 /* ---------- Speichern und Abgleich ---------- */
@@ -81,7 +81,7 @@ F.start = alt => {
   let id = F.geraet.aktiv(); if (id && !F.geraet.profile().some(p => p.id === id)) id = null; if (!id) { const p = F.geraet.profile()[0]; id = p ? p.id : null; }
   A.pid = id; A.S = id ? F.geraet.laden(id) : null; if (id && !A.S) A.pid = null; if (A.S && A.S.demo && A.S.demo !== heute()) neuesBeispiel(); if (A.S && F.seiten[alt.tab]) A.tab = alt.tab;
   F.thema(); F.zeige(); document.documentElement.classList.add('bereit'); if (A.S && alt.form) try { zurueck(alt.form); } catch (e) {}
-  if (A.S) { F.liveWieder(); F.eigen.laden(A.pid).then(() => { if (F.eigen.liste(A.pid).length) F.neu(); }); F.abgleichBald(1200); }
+  if (A.S) { F.liveWieder(); F.eigen.laden(A.pid).then(() => { if (F.eigen.liste(A.pid).length) F.neu(); }); F.abgleichBald(1200); F.garmin.anstossen(2500); }
   dienst(); try { navigator.storage && navigator.storage.persist && F.eigenstaendig && navigator.storage.persist(); } catch (e) {}
 };
 const hot = globalThis.claude && globalThis.claude.hot; if (hot && hot.snapshot) try { hot.snapshot(merken); } catch (e) {}

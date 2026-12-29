@@ -18,7 +18,7 @@ F.geraet = {
   aktiv: () => hol('form.aktiv'), setzAktiv: id => id ? leg('form.aktiv', id) : weg('form.aktiv'),
   laden: id => { const r = js('form.p.' + id, null); return r ? F.heil(r) : null; },
   sichern: (id, S) => leg('form.p.' + id, JSON.stringify(S)),
-  loeschen: id => { weg('form.p.' + id); weg('form.netz.' + id); F.geraet.setzProfile(F.geraet.profile().filter(p => p.id !== id)); if (hol('form.aktiv') === id) weg('form.aktiv'); }
+  loeschen: id => { weg('form.p.' + id); weg('form.netz.' + id); weg('form.garmin.' + id); F.geraet.setzProfile(F.geraet.profile().filter(p => p.id !== id)); if (hol('form.aktiv') === id) weg('form.aktiv'); }
 };
 
 /* ---------- Eigene Bilder: nur auf diesem Gerät, in IndexedDB ---------- */
@@ -46,7 +46,7 @@ const alsBlob = u => { const [k, d] = u.split(','), s = atob(d), a = new Uint8Ar
 /* ---------- Zusammenführen zweier Stände: je Eintrag gewinnt der neuere ---------- */
 F.verschmelzen = (a, b) => {
   const r = { ...a };
-  ['tage', 'einheiten', 'tausch', 'tests'].forEach(k => { const x = a[k] || {}, y = b[k] || {}, o = { ...x }; Object.keys(y).forEach(i => { if (!o[i] || (y[i].z || 0) > (o[i].z || 0)) o[i] = y[i]; }); r[k] = o; });
+  ['tage', 'einheiten', 'tausch', 'tests', 'kurven'].forEach(k => { const x = a[k] || {}, y = b[k] || {}, o = { ...x }; Object.keys(y).forEach(i => { if (!o[i] || (y[i].z || 0) > (o[i].z || 0)) o[i] = k === 'kurven' ? { ...o[i], ...y[i] } : y[i]; else if (k === 'kurven') o[i] = { ...y[i], ...o[i] }; }); r[k] = o; });
   ['profil', 'einst', 'freigabe'].forEach(k => { if (b[k] && (!a[k] || (b[k].z || 0) > (a[k].z || 0))) r[k] = b[k]; });
   return r;
 };
@@ -100,7 +100,7 @@ F.ablage = () => abl || (abl = (async () => { if (!F.krypto()) return null; if (
 F.netz = { lade: pid => F.geraet.js('form.netz.' + pid, null), setz: (pid, n) => n ? F.geraet.leg('form.netz.' + pid, JSON.stringify(n)) : F.geraet.weg('form.netz.' + pid) };
 /* Was der Trainer sieht: Training, Kennwerte und Ampel. Nie Größe, Gewicht oder Bilder; Notizen nur, wenn erlaubt. */
 F.auszug = (S, notizen) => {
-  const o = x => { const { notiz, ...r } = x; return notizen && notiz ? { ...r, notiz } : r; }, P = S.profil, m = F.maxpuls(S);
+  const o = x => { const { notiz, g, ein, auf, ...r } = x; return notizen && notiz ? { ...r, notiz } : r; }, P = S.profil, m = F.maxpuls(S);
   return { profil: { name: P.name, plan: P.plan, fall: P.fall, lauf: P.lauf, start: P.start, maxpuls: m ? m.w : null, z: P.z }, einst: { farbe: S.einst.farbe, gew: S.einst.gew, supp: S.einst.supp }, tage: Object.fromEntries(Object.entries(S.tage).map(([k, v]) => [k, o(v)])), einheiten: Object.fromEntries(Object.entries(S.einheiten).filter(([, e]) => !e.weg).map(([k, v]) => [k, o(v)])), tausch: S.tausch, tests: S.tests, erstellt: F.jetzt() };
 };
 /* gibt den zusammengeführten Stand zurück; ändert nichts am Gerät */

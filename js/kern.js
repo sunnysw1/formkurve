@@ -48,8 +48,8 @@ F.GEW = ['Genug getrunken', 'Rund ums Training gegessen', 'Gedehnt oder mobilisi
 F.leer = () => ({
   v: F.FASSUNG,
   profil: { name: '', jahr: null, groesse: null, gewicht: null, maxpuls: null, plan: 'bein', fall: 'A', lauf: false, start: F.montag(F.heute()), z: 0 },
-  einst: { farbe: 'rosa', modus: 'hell', ton: true, kacheln: ['rp', 'hfv', 'bb', 'schritte'], supp: [...F.SUPP], gew: [...F.GEW], z: 0 },
-  tage: {}, einheiten: {}, tausch: {}, tests: {}, live: null
+  einst: { farbe: 'rosa', modus: 'hell', figur: '', ton: true, kacheln: ['rp', 'hfv', 'bb', 'schritte'], supp: [...F.SUPP], gew: [...F.GEW], z: 0 },
+  tage: {}, einheiten: {}, tausch: {}, tests: {}, kurven: {}, live: null
 });
 const obj = o => o && typeof o === 'object' && !Array.isArray(o) ? o : {};
 F.heil = roh => {
@@ -60,10 +60,11 @@ F.heil = roh => {
   if (!['bein', 'schulter'].includes(r.profil.plan)) r.profil.plan = 'bein';
   if (!['A', 'B', 'C'].includes(r.profil.fall)) r.profil.fall = 'A';
   ['kacheln', 'supp', 'gew'].forEach(k => { if (!Array.isArray(r.einst[k])) r.einst[k] = L.einst[k]; });
-  ['tage', 'einheiten', 'tausch', 'tests'].forEach(k => {
+  ['tage', 'einheiten', 'tausch', 'tests', 'kurven'].forEach(k => {
     r[k] = obj(S[k]); Object.keys(r[k]).forEach(i => { if (!r[k][i] || typeof r[k][i] !== 'object') delete r[k][i]; });
   });
-  Object.keys(r.tage).forEach(d => { if (!F.gueltig(d)) delete r.tage[d]; });
+  ['tage', 'kurven'].forEach(k => Object.keys(r[k]).forEach(d => { if (!F.gueltig(d)) delete r[k][d]; }));
+  if (!['', 'dunkel', 'blond'].includes(r.einst.figur)) r.einst.figur = '';
   Object.keys(r.einheiten).forEach(i => { const e = r.einheiten[i]; if (!e.weg && !F.gueltig(e.d)) delete r.einheiten[i]; else e.id = i; });
   r.v = F.FASSUNG; r.live = S.live && typeof S.live === 'object' ? S.live : null;
   return r;
@@ -80,7 +81,7 @@ F.WERTE = {
   schritte: { n: 'Schritte', e: '', von: 0, bis: 80000, t: 'Deine Alltagsbewegung. Die Schritte ändern die Ampel nicht.' },
   schmerz: { n: 'Schmerz', e: 'von 10', von: 0, bis: 10, t: 'Deine eigene Angabe. Sie zählt mehr als jeder Uhrwert.' },
   kater: { n: 'Muskelkater', e: 'von 10', von: 0, bis: 10, t: 'Deine eigene Angabe nach dem Aufstehen.' },
-  last: { n: 'Belastung', e: 'Punkte', rechen: 1, t: 'Anstrengung (0 bis 10) mal Minuten. 45 Minuten mit Anstrengung 4 ergeben 180 Punkte.' }
+  last: { n: 'Belastung', e: 'Punkte', rechen: 1, t: 'Anstrengung (0 bis 10) mal Minuten. 45 Minuten mit Anstrengung 4 ergeben 180 Punkte. Fehlt deine Angabe, schätzt die App sie aus dem Puls.' }
 };
 F.ARTEN = {
   kraft: { n: 'Kraft', c: 'kraft', plan: 1 }, rad: { n: 'Rennrad', c: 'rad', plan: 1 }, laufen: { n: 'Laufen', c: 'laufen', plan: 1 }, schwimmen: { n: 'Schwimmen', c: 'schwimmen', plan: 1 },
@@ -92,7 +93,8 @@ F.ORTE = { bein: ['Schienbein', 'Fuß', 'Leiste', 'Knie', 'Rücken', 'Anderswo']
 
 F.einheitenAm = (S, d) => Object.values(S.einheiten).filter(e => !e.weg && e.d === d).sort((a, b) => (a.start || 0) - (b.start || 0));
 F.alleEinheiten = S => Object.values(S.einheiten).filter(e => !e.weg).sort((a, b) => a.d < b.d ? 1 : a.d > b.d ? -1 : (b.start || 0) - (a.start || 0));
-F.last = e => e && e.rpe > 0 && e.min > 0 ? Math.round(e.rpe * e.min) : null;
+/* Anstrengung mal Minuten. Fehlt die Angabe, zählt die Schätzung aus dem Puls. */
+F.last = e => e && e.rpe > 0 && e.min > 0 ? Math.round(e.rpe * e.min) : e && e.plast > 0 ? e.plast : null;
 F.tagLast = (S, d) => { const l = F.einheitenAm(S, d).map(F.last).filter(x => x !== null); return l.length ? l.reduce((a, b) => a + b, 0) : null; };
 F.wert = (S, k, d) => { if (k === 'last') return F.tagLast(S, d); const t = S.tage[d], v = t && t[k]; return typeof v === 'number' && !isNaN(v) ? v : null; };
 F.reihe = (S, k, bis, n) => Array.from({ length: n }, (_, i) => { const d = F.plus(bis, i - n + 1); return { d, v: F.wert(S, k, d) }; });
