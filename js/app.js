@@ -3,7 +3,7 @@
 'use strict';
 const F = globalThis.F, A = F.A, { $, $$ } = F.form, auf = F.auf;
 
-F.STAND = 'Probeversion 3 vom 29.12.2026';
+F.STAND = 'Probeversion 4 vom 29.12.2026';
 /* ---------- Gestaltung ---------- */
 F.thema = () => {
   const E = A.S ? A.S.einst : { farbe: 'rosa', modus: 'hell' }, r = document.documentElement; r.dataset.farbe = F.FARBEN[E.farbe] ? E.farbe : 'rosa'; r.dataset.modus = E.modus === 'dunkel' ? 'dunkel' : 'hell'; F.umkleiden();
@@ -35,7 +35,7 @@ Object.assign(F.akt, {
 });
 
 /* ---------- Speichern und Abgleich ---------- */
-F.sichern = nur => { if (A.nur || !A.S || !A.pid) return; const ok = F.geraet.sichern(A.pid, A.S); if (!ok && !A.gewarnt) { A.gewarnt = true; if (F.geraet.fest()) F.meldung('Der Speicher ist voll. Bitte leg eine Sicherung an.'); } if (!nur) F.abgleichBald(); };
+F.sichern = nur => { if (A.nur || !A.S || !A.pid) return; const ok = F.geraet.sichern(A.pid, A.S); if (!ok && !A.gewarnt) { A.gewarnt = true; if (F.geraet.fest()) F.meldung('Der Speicher ist voll. Bitte leg eine Sicherung an.'); } if (!nur) F.abgleichBald(); F.kalenderBald(); };
 let az = 0, laeuft = false, nochmal = false, zuletzt = 0;
 F.abgleichBald = (ms = 4000) => { clearTimeout(az); az = setTimeout(() => F.abgleichJetzt(false), ms); };
 F.abgleichJetzt = async laut => {

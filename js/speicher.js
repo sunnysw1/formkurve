@@ -18,7 +18,7 @@ F.geraet = {
   aktiv: () => hol('form.aktiv'), setzAktiv: id => id ? leg('form.aktiv', id) : weg('form.aktiv'),
   laden: id => { const r = js('form.p.' + id, null); return r ? F.heil(r) : null; },
   sichern: (id, S) => leg('form.p.' + id, JSON.stringify(S)),
-  loeschen: id => { weg('form.p.' + id); weg('form.netz.' + id); weg('form.garmin.' + id); F.geraet.setzProfile(F.geraet.profile().filter(p => p.id !== id)); if (hol('form.aktiv') === id) weg('form.aktiv'); }
+  loeschen: id => { weg('form.p.' + id); weg('form.netz.' + id); weg('form.garmin.' + id); weg('form.kal.' + id); weg('form.sich.' + id); F.geraet.setzProfile(F.geraet.profile().filter(p => p.id !== id)); if (hol('form.aktiv') === id) weg('form.aktiv'); }
 };
 
 /* ---------- Eigene Bilder: nur auf diesem Gerät, in IndexedDB ---------- */
@@ -47,7 +47,7 @@ const alsBlob = u => { const [k, d] = u.split(','), s = atob(d), a = new Uint8Ar
 F.verschmelzen = (a, b) => {
   const r = { ...a };
   ['tage', 'einheiten', 'tausch', 'tests', 'kurven'].forEach(k => { const x = a[k] || {}, y = b[k] || {}, o = { ...x }; Object.keys(y).forEach(i => { if (!o[i] || (y[i].z || 0) > (o[i].z || 0)) o[i] = k === 'kurven' ? { ...o[i], ...y[i] } : y[i]; else if (k === 'kurven') o[i] = { ...y[i], ...o[i] }; }); r[k] = o; });
-  ['profil', 'einst', 'freigabe'].forEach(k => { if (b[k] && (!a[k] || (b[k].z || 0) > (a[k].z || 0))) r[k] = b[k]; });
+  ['profil', 'einst', 'freigabe', 'kalender'].forEach(k => { if (b[k] && (!a[k] || (b[k].z || 0) > (a[k].z || 0))) r[k] = b[k]; });
   return r;
 };
 const ordne = o => Array.isArray(o) ? o.map(ordne) : o && typeof o === 'object' ? Object.keys(o).sort().reduce((r, k) => { if (o[k] !== undefined) r[k] = ordne(o[k]); return r; }, {}) : o;
