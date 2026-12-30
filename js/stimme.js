@@ -31,7 +31,7 @@ F.dauerwort = s => { s = Math.round(s); return s < 60 || (s < 120 && s % 60) ? e
 let dran = 0, wach = false;
 F.sag = (t, o = {}) => {
   t = F.sprich(t); if (!t || !da() || !A.S || A.nur || (F.klang(A.S) !== 'stimme' && !o.immer)) return false;
-  const s = speechSynthesis, u = new SpeechSynthesisUtterance(t), v = suche(), n = ++dran; u.lang = 'de-DE'; if (v) u.voice = v; u.rate = 1.05; u.onend = u.onerror = () => { if (F.gesagt === u) F.gesagt = null; F.nachStimme && F.nachStimme(); };
+  const s = speechSynthesis, u = new SpeechSynthesisUtterance(t), v = suche(), n = ++dran; u.lang = 'de-DE'; try { if (v) u.voice = v; } catch (e) {} u.rate = 1.05; u.onend = u.onerror = () => { if (F.gesagt === u) F.gesagt = null; F.nachStimme && F.nachStimme(); };
   const los = () => { if (n !== dran) return; F.gesagt = u; try { s.speak(u); } catch (e) {} };
   /* der Verweis in F.gesagt hält die Ansage am Leben; manche Browser räumen sie sonst mitten im Satz weg */
   try { if (s.speaking || s.pending) { s.cancel(); setTimeout(los, 90); } else los(); } catch (e) {} wach = true; return true;

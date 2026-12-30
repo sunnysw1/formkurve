@@ -57,10 +57,11 @@ F.akt.zielFertig = el => { const r = el.closest('.innen'); if (!F.zielLesen(r, Z
 
 /* ---------- Feste Termine ---------- */
 const wann = t => t.wt && t.wt.length ? (t.wt.length === 7 ? 'Jeden Tag' : 'Jeden ' + t.wt.map(i => F.WK[i]).join(', ').replace(/, (\w+)$/, ' und $1')) : t.d ? F.dlang(t.d) : '';
-const terminZeile = (id, t) => { const T = F.TERMINE[t.art]; return `<button type="button" class="zeile" data-a="terminForm" data-x="${esc(id)}"><span class="rund flach">${ic(T.a === 'hockey' ? 'hockey' : T.zu ? 'ruhe' : 'sonst', 'k')}</span><span class="haupt"><b>${esc(t.n || T.n)}</b><small>${wann(t)}${t.uhr ? ', ' + esc(t.uhr) + ' Uhr' : ''}${T.zu ? '' : ', ' + F.dauer(t.min)}</small></span>${ic('weiter', 'k leise')}</button>`; };
+const terminZeile = F.terminZeile = (id, t, a = 'terminForm', y = '') => { const T = F.TERMINE[t.art]; return `<button type="button" class="zeile" data-a="${a}" data-x="${esc(id)}"${y ? ` data-y="${esc(y)}"` : ''}><span class="rund flach">${ic(T.a === 'hockey' ? 'hockey' : T.zu ? 'ruhe' : 'sonst', 'k')}</span><span class="haupt"><b>${esc(t.n || T.n)}</b><small>${wann(t)}${t.uhr ? ', ' + esc(t.uhr) + ' Uhr' : ''}${T.zu ? '' : ', ' + F.dauer(t.min)}</small></span>${ic('weiter', 'k leise')}</button>`; };
+F.terminListe = S => Object.entries(S.termine || {}).filter(([, t]) => !t.weg && F.TERMINE[t.art] && !(t.d && !(t.wt || []).length && t.d < F.heute()) && !(t.bis && t.bis < F.heute())).sort((a, b) => (a[1].wt || [9])[0] - (b[1].wt || [9])[0] || ((a[1].d || '') < (b[1].d || '') ? -1 : 1));
 F.akt.termine = () => {
-  const L = Object.entries(A.S.termine || {}).filter(([, t]) => !t.weg && F.TERMINE[t.art] && !(t.d && !(t.wt || []).length && t.d < F.heute())).sort((a, b) => (a[1].wt || [9])[0] - (b[1].wt || [9])[0] || ((a[1].d || '') < (b[1].d || '') ? -1 : 1));
-  F.ebene(`${oben('Feste Termine')}<p class="leise" style="padding:0 4px">Hockey, Spiele und Schulsport zählen mit. Die App plant darum herum und schlägt vor einem Spiel nur Leichtes vor.</p>${L.length ? `<section class="karte"><div class="liste">${L.map(([id, t]) => terminZeile(id, t)).join('')}</div></section>` : `<section class="karte leerbild">${ic('hockey')}<h2>Noch kein Termin</h2><p class="klein leise">Trag zum Beispiel dein Hockeytraining ein, dann steht es an diesen Tagen im Plan.</p></section>`}<button type="button" class="taste" data-a="terminForm">${ic('plus', 'k')}Termin eintragen</button>`, { name: 'termine', wieder: () => F.akt.termine() });
+  const L = F.terminListe(A.S);
+  F.ebene(`${oben('Feste Termine')}<p class="leise" style="padding:0 4px">Hockey, Spiele und Schulsport zählen mit. Die App plant darum herum und schlägt vor einem Spiel nur Leichtes vor.</p>${L.length ? `<section class="karte"><div class="liste">${L.map(([id, t]) => terminZeile(id, t)).join('')}</div></section>` : `<section class="karte leerbild">${ic('hockey')}<h2>Noch kein Termin</h2><p class="klein leise">Trag zum Beispiel dein Hockeytraining ein, dann steht es an diesen Tagen im Plan.</p></section>`}<button type="button" class="taste" data-a="terminForm">${ic('plus', 'k')}Termin eintragen</button><section class="karte" style="padding:6px 16px"><button type="button" class="zeile" data-a="pausen"><span class="rund flach">${ic('ruhe', 'k')}</span><span class="haupt"><b>Pause</b><small>${esc(F.pausenKurz(A.S))}</small></span>${ic('weiter', 'k leise')}</button></section>`, { name: 'termine', wieder: () => F.akt.termine() });
 };
 /* Belastung: drei Stufen zum Antippen, dazu der genaue Regler */
 F.STUFE = [['leicht', 'Leicht', 3], ['mittel', 'Mittel', 5], ['hart', 'Hart', 8]];
@@ -72,9 +73,12 @@ F.belastungAn = (r, id, minuten) => {
   g.addEventListener('gewaehlt', () => { const s = F.STUFE.find(x => x[0] === gew(b, 'stufe')); if (!s) return; if (F.stufeVon(+i.value) !== s[0] || i.dataset.leer) { i.value = s[2]; delete i.dataset.leer; i.dispatchEvent(new Event('input', { bubbles: true })); } });
   i.addEventListener('input', () => { const s = F.stufeVon(+i.value); $$('.wahl', g).forEach(x => x.setAttribute('aria-pressed', String(x.dataset.x === s))); zeig(); }); zeig(); return zeig;
 };
-F.akt.terminForm = (el, id) => {
-  const S = A.S, neu = !id || !S.termine[id], t = neu ? { art: 'hockey', wt: [], min: 90, rpe: 6 } : { ...S.termine[id] }, art = t.d && !(t.wt || []).length ? 'einmal' : 'woche';
-  const b = F.blatt(`${kopf(neu ? 'Neuer Termin' : 'Termin ändern')}<div class="karte stapel"><h2>Was?</h2>${wahl('tart', Object.entries(F.TERMINE).map(([k, T]) => [k, T.n]), t.art, { n: 'Art' })}<div id="t-nf" ${t.art === 'eigen' ? '' : 'hidden'}>${feld('t-n', 'Name', t.n || '', { typ: 'text', max: 40, ph: 'zum Beispiel Tanzen' })}</div></div>
+/* o.fuer und o.sende setzt die Seite des Trainers */
+let TB = {};
+F.akt.terminForm = (el, id) => F.terminBlatt(A.S, id);
+F.terminBlatt = (S, id, o = {}) => {
+  TB = o; const neu = !id || !S.termine[id], t = neu ? { art: 'hockey', wt: [], min: 90, rpe: 6 } : { ...S.termine[id] }, art = t.d && !(t.wt || []).length ? 'einmal' : 'woche';
+  const b = F.blatt(`${kopf(neu ? 'Neuer Termin' : 'Termin ändern')}${o.fuer || ''}<div class="karte stapel"><h2>Was?</h2>${wahl('tart', Object.entries(F.TERMINE).map(([k, T]) => [k, T.n]), t.art, { n: 'Art' })}<div id="t-nf" ${t.art === 'eigen' ? '' : 'hidden'}>${feld('t-n', 'Name', t.n || '', { typ: 'text', max: 40, ph: 'zum Beispiel Tanzen' })}</div></div>
 <div class="karte stapel"><h2>Wann?</h2>${wahl('oft', [['woche', 'Jede Woche'], ['einmal', 'Einmal']], art, { gleich: 1, n: 'Wie oft' })}<div id="t-wt" ${art === 'woche' ? '' : 'hidden'}>${wahl('twt', F.WK.map((w, i) => [i, w]), (t.wt || []).map(String), { mehr: 1, gleich: 1, n: 'Wochentage' })}</div><label class="feld" id="t-df" ${art === 'einmal' ? '' : 'hidden'}><span>Tag</span><input type="date" id="t-tag" value="${esc(t.d || F.plus(F.heute(), 1))}"></label><label class="feld"><span id="t-uhrn">${F.TERMINE[t.art].spiel ? 'Anpfiff' : 'Uhrzeit'}</span><input type="time" id="t-uhr" value="${esc(t.uhr || '')}"></label></div>
 <div class="karte stapel" id="t-last" ${F.TERMINE[t.art].zu ? 'hidden' : ''}><div class="stapel eng"><h2 style="margin-bottom:6px">Wie lange?</h2>${wahl('tdauer', [45, 60, 75, 90, 120].map(m => [m, m]), t.min, { gleich: 1, n: 'Dauer' })}</div>${feld('t-min', 'Dauer genau', t.min, { e: 'min', max: 3 })}${F.belastung('t-rpe', t.rpe, 'So anstrengend ist es meistens')}</div>
 <div class="fuss"><button type="button" class="taste" data-a="terminFertig" data-x="${esc(neu ? '' : id)}">Speichern</button>${neu ? '' : `<button type="button" class="taste gefahr" data-a="terminWeg" data-x="${esc(id)}">Löschen</button>`}</div>`, { name: 'formular' });
@@ -88,10 +92,11 @@ F.akt.terminForm = (el, id) => {
 F.akt.terminFertig = (el, id) => {
   const r = el.closest('.blatt'), art = gew(r, 'tart'), T = F.TERMINE[art]; if (!T) { F.meldung('Wähl aus, was es ist'); return; } const einmal = gew(r, 'oft') === 'einmal', wt = gew(r, 'twt').map(Number).sort(), d = $('#t-tag', r).value, m = T.zu ? 0 : zahlfeld(r, 't-min', 5, 600, 'Die Dauer'), n = $('#t-n', r).value.trim(), uhr = $('#t-uhr', r).value;
   if (!einmal && !wt.length) { F.meldung('Wähl mindestens einen Wochentag'); return; } if (einmal && !F.gueltig(d)) { F.meldung('Bitte wähl einen Tag'); return; } if (Number.isNaN(m)) return;
-  const S = A.S, t = { art, min: m || T.min, rpe: T.zu ? 0 : reg(r, 't-rpe') || T.rpe, z: F.jetzt() }; if (art === 'eigen' && n) t.n = n; if (uhr) t.uhr = uhr; if (einmal) t.d = d; else { t.wt = wt; t.von = id && S.termine[id] && S.termine[id].von || F.heute(); if (id && S.termine[id] && S.termine[id].ohne) t.ohne = S.termine[id].ohne; }
+  const S = TB.S || A.S, t = { art, min: m || T.min, rpe: T.zu ? 0 : reg(r, 't-rpe') || T.rpe, z: F.jetzt() }; if (art === 'eigen' && n) t.n = n; if (uhr) t.uhr = uhr; if (einmal) t.d = d; else { t.wt = wt; t.von = id && S.termine[id] && S.termine[id].von || F.heute(); if (id && S.termine[id] && S.termine[id].ohne) t.ohne = S.termine[id].ohne; }
+  if (TB.sende) return TB.sende(id || '', t, r);
   S.termine[id || F.id()] = t; F.planMerken(S); F.sichern(); F.zu(); F.neu(); F.meldung('Gespeichert, dein Plan ist angepasst');
 };
-F.akt.terminWeg = (el, id) => { const S = A.S, t = S.termine[id]; S.termine[id] = { weg: 1, z: F.jetzt() }; F.planMerken(S); F.sichern(); F.zu(); F.neu(); F.meldung('Termin gelöscht', 'Zurückholen', () => { S.termine[id] = { ...t, z: F.jetzt() }; F.planMerken(S); F.sichern(); F.neu(); }); };
+F.akt.terminWeg = (el, id) => { if (TB.sende) return TB.sende(id, null, el.closest('.blatt')); const S = A.S, t = S.termine[id]; S.termine[id] = { weg: 1, z: F.jetzt() }; F.planMerken(S); F.sichern(); F.zu(); F.neu(); F.meldung('Termin gelöscht', 'Zurückholen', () => { S.termine[id] = { ...t, z: F.jetzt() }; F.planMerken(S); F.sichern(); F.neu(); }); };
 /* ein einzelner Tag eines Wochentermins fällt aus */
 F.akt.terminAus = (el, id) => { const S = A.S, d = el.dataset.y, t = S.termine[id], alt = { ...t }; S.termine[id] = t.wt && t.wt.length ? { ...t, ohne: [...(t.ohne || []).filter(x => F.abstand(x, F.heute()) < 60), d], z: F.jetzt() } : { weg: 1, z: F.jetzt() }; F.planMerken(S); F.sichern(); F.neu(); F.meldung('Fällt aus', 'Zurück', () => { S.termine[id] = { ...alt, z: F.jetzt() }; F.planMerken(S); F.sichern(); F.neu(); }); };
 /* schon eingetragen? */
@@ -111,5 +116,7 @@ const antwort = (el, k, ja) => { const w = el.dataset.y; if (w) return F.trainer
 F.akt.gewJa = (el, k) => antwort(el, k, true); F.akt.gewNein = (el, k) => antwort(el, k, false);
 /* Hinweise vom Trainer zu einem Tag */
 F.kommentare = (S, d) => Object.entries(S.komm || {}).filter(([, k]) => !k.weg && k.d === d && k.t).map(([id, k]) => ({ id, ...k })).sort((a, b) => a.z - b.z);
-F.kommentar = (S, d) => F.kommentare(S, d).map(k => `<p class="hinweis akzent">${ic('person')}<span><b>Dein Trainer:</b> ${esc(k.t)}</span></p>`).join('');
+/* und was er für den Tag geplant hat */
+F.vomTrainer = (S, d) => { const t = (S.tausch || {})[d]; return !!(t && !t.weg && t.tr); };
+F.kommentar = (S, d) => (F.vomTrainer(S, d) && d >= F.heute() && (A.nur || !F.kommentare(S, d).length) ? `<p class="hinweis akzent">${ic('person')}<span>${A.nur ? 'Von dir geplant.' : S.tausch[d].o === 0 ? 'Dein Trainer gibt dir frei.' : 'So hat es dein Trainer für dich geplant.'}</span></p>` : '') + F.kommentare(S, d).map(k => `<p class="hinweis akzent">${ic('person')}<span><b>Dein Trainer:</b> ${esc(k.t)}</span></p>`).join('');
 })();

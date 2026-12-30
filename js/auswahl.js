@@ -3,7 +3,7 @@
 (() => {
 'use strict';
 const F = globalThis.F = globalThis.F || {};
-const LAUF = F.LAUF, STOSS = [...LAUF, 'athletik'], art = k => F.TYP[k].art;
+const LAUF = F.LAUF, STOSS = [...LAUF, 'athletik', 'testtag'], art = k => F.TYP[k].art;
 
 /* ---------- Was eine Einheit belastet ---------- */
 const REGION = {
@@ -13,7 +13,7 @@ const REGION = {
 };
 F.belastet = (k, ort) => !!(REGION[ort] && F.TYP[k] && REGION[ort](k));
 /* Was heute empfindlich ist: der eingestellte Zustand und der Schmerz aus dem Check-in */
-F.empfindlich = (S, d) => { const L = [], f = S.profil.plan === 'bein' ? S.profil.fall : 'A', t = S.tage[d] || {}; if (f === 'B') L.push({ ort: 'Vorfuß', fall: 1 }); if (f === 'C') L.push({ ort: 'Leiste', fall: 1 }); if (t.check && t.schmerz > 0 && REGION[t.ort]) L.push({ ort: t.ort, s: t.schmerz }); return L; };
+F.empfindlich = (S, d) => { const L = [], f = S.profil.plan === 'bein' ? S.profil.fall : 'A', t = S.tage[d] || {}; if (f === 'B') L.push({ ort: 'Vorfuß', fall: 1 }); if (f === 'C') L.push({ ort: 'Leiste', fall: 1 }); if (t.check && t.kk && Object.keys(t.kk).length) { const M = {}; Object.entries(t.kk).forEach(([k, v]) => { const o = F.koerperOrt(k); if (REGION[o] && v && v.s > 0) M[o] = Math.max(M[o] || 0, v.s); }); Object.entries(M).sort((a, b) => b[1] - a[1]).forEach(([ort, s]) => L.push({ ort, s })); } else if (t.check && t.schmerz > 0 && REGION[t.ort]) L.push({ ort: t.ort, s: t.schmerz }); return L; };
 
 /* ---------- Die zweite Option: gleiches Ziel, anderer Weg ---------- */
 const spielIn = (S, d, n) => F.termineAm(S, F.plus(d, n)).some(t => t.spiel);
@@ -36,14 +36,17 @@ const zweite = (S, Z, i, d, a) => {
   if (['rennen', 'ruhig'].includes(Z.wi.typ)) { k = a[0] === 'ruhe' || a[0] === 'aktiv' ? 'gehen' : a[0] === 'rad_locker' ? 'schwimm' : 'rad_locker'; return M[i] = [k, F.klemm(a[1], 20, 30), {}]; }
   /* am Tag vor einem Spiel ist die zweite Option die kurze Aktivierung, zwei Tage davor nichts Schweres */
   if (spielIn(S, d, 1)) k = a[0] === 'aktiv' ? 'gehen' : 'aktiv'; else if (spielIn(S, d, 2) && F.SCHWER.includes(k.split(':')[0])) k = art(a[0]) === 'kraft' ? 'aktiv' : 'rad_grund';
-  return M[i] = mach(S, Z, k);
+  /* nach einer Pause: zur Probe kurz und locker, danach kürzer wie Option 1 */
+  const st = F.stufeAm(S, d); if (st && st.probe) return M[i] = F.laeuft(S) && laufKann(S, Z) >= 15 ? ['lauf', 15, { probe: 1 }] : ['schwimm', 20, { probe: 1 }];
+  return M[i] = F.passendZurStufe(mach(S, Z, k), st);
 };
 /* sanfte Alternative, wenn beide Optionen das treffen würden, was gerade empfindlich ist */
 const sanft = (S, Z, a, frei) => { const L = art(a[0]) === 'kraft' ? ['entlastet', 'schwimm', 'gehen'] : art(a[0]) === 'schwimmen' ? ['rad_grund', 'gehen'] : ['schwimm', 'rad_locker', 'gehen']; const k = L.find(x => x !== a[0] && (x !== 'entlastet' || F.KRAFT[S.profil.plan].entlastet) && frei(x)); return k ? mach(S, Z, k) : null; };
 
 /* a = Option 1, b = Option 2, emp = was die App empfiehlt, fest = Spiel, Hockey, Renntag oder frei gehaltener Tag */
 F.optionen = (S, d) => {
-  const Z = F.zw(S, F.planwoche(S, d)), i = F.wt(d), a = Z.p[i], x = a[2] || {}; if (a[0] === 'rennen' || x.spiel || x.hockey || x.zu) return { a, b: null, emp: 1, fest: true };
+  const pa = F.vollePause(S, d); if (pa) return { a: ['ruhe', 0, { pause: pa.art }], b: null, emp: 1, fest: true };
+  const Z = F.zw(S, F.planwoche(S, d)), i = F.wt(d), a = Z.p[i], x = a[2] || {}; if (a[0] === 'rennen' || x.spiel || x.hockey || x.zu || x.pause || x.nach) return { a, b: null, emp: 1, fest: true };
   let b = zweite(S, Z, i, d, a), emp = 1; const L = F.empfindlich(S, d), trifft = k => L.some(l => F.belastet(k, l.ort));
   if (L.length && trifft(a[0])) { if (trifft(b[0])) b = sanft(S, Z, a, k => !trifft(k)) || b; if (!trifft(b[0])) emp = 2; }
   else if (b[0] === 'laufstufe' && laufKann(S, Z) < 15) emp = 2;
@@ -73,13 +76,14 @@ const PROBLEM = {
   }
 };
 /* der stehende Hinweis zu einer Einheit, auch in der Bibliothek */
-F.problem = (S, k, andere) => { const P = PROBLEM[S.profil.plan], T = F.TYP[k]; if (!T || k === 'ruhe') return ''; const f = P[k] || (STOSS.includes(k) && k !== 'koppel' && (F.SCHNELL.includes(k) || k === 'athletik') && k !== 'lauf_fahrt' && k !== 'lauf_tempo' ? P.schnell : k === 'koppel' && S.profil.plan === 'bein' ? P.laufen : P[T.art]); return f ? f(andere) : ''; };
+F.problem = (S, k, andere) => { const P = PROBLEM[S.profil.plan], T = F.TYP[k]; if (!T || k === 'ruhe') return ''; const f = P[k] || (STOSS.includes(k) && k !== 'koppel' && (F.SCHNELL.includes(k) || k === 'athletik' || k === 'testtag') && k !== 'lauf_fahrt' && k !== 'lauf_tempo' ? P.schnell : k === 'koppel' && S.profil.plan === 'bein' ? P.laufen : P[T.art]); return f ? f(andere) : ''; };
 /* längster Lauf der letzten 30 Tage, ab zwei eingetragenen Läufen */
 const laengster = (S, d) => { let l = 0, n = 0; F.alleEinheiten(S).forEach(e => { const a = F.abstand(e.d, d); if (a < 1 || a > 30 || (e.art !== 'laufen' && !(e.laufmin > 0)) || e.k === 'rennen') return; n++; l = Math.max(l, e.laufmin || e.min || 0); }); return n > 1 ? l : 0; };
 const gemacht = (S, d) => F.einheitenAm(S, d), stossTag = (S, d) => { const E = gemacht(S, d); if (E.some(e => e.art === 'laufen' || e.art === 'hockey' || e.k === 'koppel' || e.k === 'athletik')) return true; if (d < F.heute() || E.length) return false; const u = F.einheit(S, d); return !!u && (STOSS.includes(u.k) || u.frei === 'hockey' || u.frei === 'spiel'); };
 F.hinweise = (S, d, u = F.einheit(S, d)) => {
   if (!u) return []; const H = [], heute = F.heute(), t = S.tage[d] || {}, a = F.ampel(S, d), k = u.k, dazu = (f, x) => { if (x) H.push({ f, t: x }); }, O = u.o === 1 || u.o === 2 ? F.optionen(S, d) : null, andere = ort => { const x = O && O.b && (u.o === 1 ? O.b : O.a); return x && !F.belastet(x[0], ort) ? 'Option ' + (u.o === 1 ? 2 : 1) : ''; };
   if (d <= heute && a.f === 'rot') { (t.warn || []).forEach(w => dazu('rot', ROT[w])); if (t.schmerz >= 3) dazu('rot', `Schmerz ${t.schmerz} von 10${t.ort && t.ort !== 'Anderswo' ? ', ' + t.ort : ''}: Heute besser Pause oder etwas, das die Stelle nicht belastet. Sag deinem Trainer Bescheid.`); if (!H.length) dazu('rot', a.g[0].t + ': Heute besser Pause.'); }
+  if (d >= heute && F.termineAm(S, d).some(x => x.lauf)) { const s = F.stufeAm(S, d); if (s && !s.schule) dazu('gelb', s.frei ? 'Hockey: Lass es heute noch aus oder schau nur zu.' : s.probe ? 'Nimm das Hockey als Probe: höchstens 20 Minuten locker mitmachen, dann aufhören.' : s.ruhig ? `Du steigst gerade wieder ein: Mach heute nur ${s.f <= .55 ? 'die Hälfte' : s.f <= .7 ? 'zwei Drittel' : 'drei Viertel'} mit und lass Sprints weg.` : 'Du steigst gerade wieder ein: Mach heute etwas weniger als sonst.'); }
   if (k === 'ruhe') return H; const stoss = STOSS.includes(k), hart = F.HART.includes(k), alter = F.alter(S);
   F.empfindlich(S, d).forEach(l => { const auch = F.belastet(k, l.ort), x = andere(l.ort); if (l.fall) dazu('gelb', (l.ort === 'Vorfuß' ? 'Vorfuß empfindlich: ' : 'Hüftbeuger gereizt: ') + (auch ? (x ? x + ' geht ohne Druck darauf.' : 'Lass weg, was dort zwickt, oder tausche die Einheit.') : 'Diese Einheit entlastet ihn.')); else if (l.s < 3) dazu('gelb', `${l.ort} heute bei ${l.s} von 10. ` + (auch ? (x ? x + ' entlastet die Stelle.' : 'Mach langsam und hör auf, wenn es mehr wird.') : 'Diese Einheit belastet die Stelle nicht.')); });
   if (spielIn(S, d, 1) && !LEICHT.includes(k)) dazu('gelb', 'Morgen ist Spiel. Etwas Leichtes lässt dich frischer aufs Feld gehen.'); else if (spielIn(S, d, 2) && F.SCHWER.includes(k)) dazu('gelb', 'Übermorgen ist Spiel. Schwere Beine von heute spürst du dann vielleicht noch.');

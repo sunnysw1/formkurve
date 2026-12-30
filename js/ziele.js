@@ -28,7 +28,8 @@ F.TERMINE = {
   hockey: { n: 'Hockeytraining', a: 'hockey', min: 90, rpe: 6, lauf: 1 }, spiel: { n: 'Hockeyspiel', a: 'hockey', min: 70, rpe: 8, lauf: 1, spiel: 1 }, halle: { n: 'Hallenhockey', a: 'hockey', min: 75, rpe: 7, lauf: 1 }, turnier: { n: 'Turnier', a: 'hockey', min: 120, rpe: 8, lauf: 1, spiel: 1 },
   schulsport: { n: 'Schulsport', a: 'sonst', min: 60, rpe: 4 }, physio: { n: 'Physio', a: 'mobil', min: 30, rpe: 1 }, eigen: { n: 'Eigener Termin', a: 'sonst', min: 60, rpe: 4 }, frei: { n: 'Tag frei halten', min: 0, rpe: 0, zu: 1 }
 };
-F.termineAm = (S, d) => Object.entries(S.termine || {}).filter(([, t]) => !t.weg && F.TERMINE[t.art] && (Array.isArray(t.wt) && t.wt.length ? t.wt.includes(F.wt(d)) && !(t.von && d < t.von) && !(t.bis && d > t.bis) && !(t.ohne || []).includes(d) : t.d === d)).map(([id, t]) => ({ id, ...F.TERMINE[t.art], ...t, n: t.n || F.TERMINE[t.art].n })).sort((a, b) => b.rpe * b.min - a.rpe * a.min);
+F.termineAm = (S, d) => { const p = F.vollePause(S, d); return p ? [{ id: 'pause', ...F.TERMINE.frei, art: 'frei', pause: p.art }] : alleTermine(S, d); };
+const alleTermine = F.termineRoh = (S, d) => Object.entries(S.termine || {}).filter(([, t]) => !t.weg && F.TERMINE[t.art] && (Array.isArray(t.wt) && t.wt.length ? t.wt.includes(F.wt(d)) && !(t.von && d < t.von) && !(t.bis && d > t.bis) && !(t.ohne || []).includes(d) : t.d === d)).map(([id, t]) => ({ id, ...F.TERMINE[t.art], ...t, n: t.n || F.TERMINE[t.art].n })).sort((a, b) => b.rpe * b.min - a.rpe * a.min);
 
 /* ---------- Phasen: welche Woche ist was ---------- */
 const PH = {
@@ -54,6 +55,11 @@ const LEICHTTEXT = 'Leichte Woche: rund ein Drittel weniger, damit der Körper a
 /* die wievielte Woche mit Laufen im Plan; zählt neu, wenn es ein- und ausgeschaltet war */
 const laufWoche = (S, w) => { const a = S.profil.laufAb; return w - (F.gueltig(a || '') ? Math.max(1, F.planwoche(S, a)) : 1) + 1; };
 F.wi = (S, w) => {
+  const r = wiRoh(S, w), q = F.wochenstufe(S, F.plus(S.profil.start, (w - 1) * 7)); if (!q || ['rennen', 'ruhig'].includes(r.typ)) return r; const wer = q.tr ? 'Dein Trainer hat diese Woche ' : 'Du hast diese Woche ';
+  if (q.s === 'leicht') return { ...r, typ: 'leicht', stufe: 'leicht', leicht: wer + 'leichter gemacht: rund ein Drittel weniger, nichts Schnelles.' }; if (q.s === 'schwer') return { ...r, typ: r.typ === 'leicht' ? 'auf' : r.typ, leicht: '', stufe: 'schwer', plus: 1.5, text: wer + 'schwerer gemacht: etwas länger und einen Schritt weiter.' };
+  return r.typ === 'leicht' ? { ...r, typ: 'auf', leicht: '', stufe: 'normal' } : r;
+};
+const wiRoh = (S, w) => {
   const z = F.ziel(S), aus = (k, typ, o = {}) => ({ w, k, n: PH[k][0], ziel: PH[k][1], typ, leicht: typ === 'leicht' ? LEICHTTEXT : '', von: null, ...o }), vier = w > 1 && w % 4 === 0 ? 'leicht' : 'auf';
   if (z === 'feld') return aus(w <= 3 ? 'FA' : w <= 6 ? 'FB' : w <= 8 ? 'FC' : 'FS', vier, { von: 8, ...(w === 8 ? { leicht: FRISCH } : {}) });
   if (z === 'laufen') { const n = laufWoche(S, w); return aus(!F.laeuft(S) || n < 1 ? 'V' : n <= 4 ? 'D' : n <= 8 ? 'T' : 'S', vier, { lw: n }); }
@@ -97,6 +103,7 @@ F.REIHEN = {
 };
 /* eine Einheit, passend zum Stand im Plan: [Kennung, Minuten, Zusatz] */
 F.zielEinheit = (S, k, lv, wi, o = {}) => {
+  if (k === 'testtag') return [k, 45, {}];
   const form = k === 'rad_int' ? o.form || (wi.w % 2 ? 'kurz' : 'lang') : '', R = F.REIHEN[form || k];
   if (R) { const i = F.klemm(Math.floor(F.klemm((lv - R.ab) / R.je, 0, R.s.length - 1) * (wi.faktor || 1)) - (wi.typ === 'leicht' || wi.r === 1 ? 1 : 0), 0, R.s.length - 1), x = { r: R.s[i], ...(form ? { form } : {}) }; return [k, F.minuten(k, 0, x), x]; }
   const m = F.zielMin(S, k, lv, wi); if (k === 'koppel') return [k, m.m, { lauf: m.lauf, ...(o.tempo ? { tempo: o.tempo } : {}) }];
@@ -153,8 +160,8 @@ const TAG = {
 };
 const LAUF = F.LAUF = [...DAUER, ...FLOTT, 'koppel'], KRAFT = ['haupt', 'zusatz', 'erhalt'], SCHNELL = F.SCHNELL = [...FLOTT, 'rad_int', 'rad_tempo', 'schwimm_tempo'];
 /* hart = braucht danach Erholung; schwer = nicht in den zwei Tagen vor einem Spiel */
-const HART = F.HART = ['haupt', 'zusatz', 'koppel', 'rad_lang', 'lauf_lang', 'lauf_tempo', 'lauf_lint', 'lauf_int', 'lauf_huegel', 'sprint', 'rad_int', 'rad_tempo'], SCHWER = F.SCHWER = ['haupt', 'zusatz', 'lauf_lint', 'lauf_int', 'lauf_huegel', 'rad_int', 'athletik'];
-const tagArt = (S, d) => { const T = F.termineAm(S, d); return { spiel: T.some(t => t.spiel), zu: T.some(t => t.zu), hockey: T.some(t => t.lauf && !t.spiel), sport: T.some(t => t.rpe >= 4) }; };
+const HART = F.HART = ['haupt', 'zusatz', 'koppel', 'rad_lang', 'lauf_lang', 'lauf_tempo', 'lauf_lint', 'lauf_int', 'lauf_huegel', 'sprint', 'rad_int', 'rad_tempo', 'testtag'], SCHWER = F.SCHWER = ['haupt', 'zusatz', 'lauf_lint', 'lauf_int', 'lauf_huegel', 'rad_int', 'athletik', 'testtag'];
+const tagArt = (S, d) => { const T = F.termineAm(S, d); return { spiel: T.some(t => t.spiel), zu: T.some(t => t.zu), pause: (T.find(t => t.pause) || {}).pause || '', hockey: T.some(t => t.lauf && !t.spiel), sport: T.some(t => t.rpe >= 4) }; };
 F.verteile = (S, mo, L, fest = [], hoechstens = S.profil.tage || 6) => {
   const D = Array.from({ length: 9 }, (_, i) => tagArt(S, F.plus(mo, i))), max0 = F.klemm(hoechstens, 2, 6), p = Array(7).fill(null);
   const ab = fest.length; let offen = L.slice(); for (let i = 0; i < ab; i++) { p[i] = fest[i]; const j = offen.findIndex(e => fest[i] && e[0] === fest[i][0]); if (j >= 0) offen.splice(j, 1); }
@@ -181,7 +188,7 @@ F.verteile = (S, mo, L, fest = [], hoechstens = S.profil.tage || 6) => {
     const k = offen[n][0]; for (const [i, f] of tage[n]) if (!p[i] && darf(k, i)) { const q = f + nachbar(k, i); p[i] = offen[n]; suche(n + 1, c + q, z + 1); p[i] = null; }
     suche(n + 1, c + weg(n), z);
   };
-  suche(0, 0, voll0); const r = wahl || p, frei = []; for (let i = ab; i < 7; i++) if (!r[i]) { if (D[i].spiel) r[i] = ['ruhe', 0, { spiel: 1 }]; else if (D[i].hockey) r[i] = ['ruhe', 0, { hockey: 1 }]; else if (D[i].zu) r[i] = ['ruhe', 0, { zu: 1 }]; else frei.push(i); }
+  suche(0, 0, voll0); const r = wahl || p, frei = []; for (let i = ab; i < 7; i++) if (!r[i]) { if (D[i].spiel) r[i] = ['ruhe', 0, { spiel: 1 }]; else if (D[i].hockey) r[i] = ['ruhe', 0, { hockey: 1 }]; else if (D[i].zu) r[i] = ['ruhe', 0, D[i].pause ? { pause: D[i].pause } : { zu: 1 }]; else frei.push(i); }
   const pause = r.some(x => x && x[0] === 'ruhe' && !x[2].spiel && !x[2].hockey), letzter = frei[frei.length - 1]; frei.forEach(i => { r[i] = !pause && i === letzter ? ['ruhe', 0, {}] : ['gehen', 40, {}]; });
   return r;
 };
@@ -192,17 +199,18 @@ const laufVon = p => Math.max(0, ...p.map(([k, m, x]) => k === 'koppel' ? x.lauf
 /* schnelle Läufe werden kürzer, solange der längste Lauf noch kurz ist */
 const passend = (e, gr) => { const [k, m, x] = e; if (['lauf', 'lauf_lang'].includes(k)) return m > gr ? [k, gr, gr < 18 ? {} : x] : e; if (!FLOTT.includes(k) || k === 'sprint' || !x.r) return e; let r = [...x.r], n = m; const i = k === 'lauf_int' ? 1 : 0; while (n > Math.max(26, gr * 1.4) && r[i] > (k === 'lauf_int' ? 6 : 3)) { r[i]--; n = F.minuten(k, 0, { r }); } return [k, n, { ...x, r }]; };
 /* Spiele, Hockey und freie Tage gehen auch in festen Wochen vor */
-const mitTerminen = (S, mo, p) => p.map((x, i) => { if (x[0] === 'rennen') return x; const D = tagArt(S, F.plus(mo, i)); return D.spiel ? ['ruhe', 0, { spiel: 1 }] : D.hockey ? ['ruhe', 0, { hockey: 1 }] : D.zu ? ['ruhe', 0, { zu: 1 }] : x; });
+const mitTerminen = (S, mo, p) => p.map((x, i) => { if (x[0] === 'rennen') return x; const D = tagArt(S, F.plus(mo, i)); return D.spiel ? ['ruhe', 0, { spiel: 1 }] : D.hockey ? ['ruhe', 0, { hockey: 1 }] : D.zu ? ['ruhe', 0, D.pause ? { pause: D.pause } : { zu: 1 }] : x; });
 /* Rennwoche: fester Ablauf rückwärts vom Renntag */
 const rennwoche = S => { const i = F.wt(S.profil.zielD), D = F.distanz(S), v = { 0: ['rennen', D.dauer, {}], 1: ['aktiv', 15, {}], 2: ['ruhe', 0, {}], 3: ['lauf', 15, {}], 4: ['rad_locker', 30, {}], 5: ['schwimm', 25, {}], 6: ['ruhe', 0, {}] }; return Array.from({ length: 7 }, (_, j) => j > i ? ['ruhe', 0, {}] : v[i - j]); };
 const danach = [['ruhe', 0, {}], ['schwimm', 25, {}], ['gehen', 40, {}], ['rad_locker', 30, {}], ['schwimm', 30, {}], ['rad_locker', 40, {}], ['ruhe', 0, {}]];
 
 /* ---------- Rückblick auf eine vergangene Woche: darf es mehr werden? ---------- */
 F.wochenurteil = (S, mo, soll) => {
-  let ist = 0, n = 0, weh = 0, gelb = 0, rot = 0, krank = false, daten = 0; const dr = [];
+  let ist = 0, n = 0, weh = 0, gelb = 0, rot = 0, krank = false, daten = 0; const dr = [], lage = F.wocheLage(S, mo);
   for (let i = 0; i < 7; i++) { const d = F.plus(mo, i), t = S.tage[d]; if (t && t.check) { daten++; const a = F.ampel(S, d); if (a.f === 'gelb') gelb++; if (a.f === 'rot') rot++; if ((t.warn || []).includes('krank')) krank = true; weh = Math.max(weh, t.schmerz || 0); }
     F.einheitenAm(S, d).forEach(e => { daten++; weh = Math.max(weh, e.schmerz || 0); if (!F.zaehltE(e)) return; ist += e.min || 0; n++; if (e.rpe && F.TYP[e.k]) dr.push(e.rpe - F.TYP[e.k].rpe); }); }
   const q = soll.min ? ist / soll.min : 1, r = (s, t, f = '') => ({ s, t, f, n, ist: Math.round(ist), soll, q });
+  if (lage.voll >= 3) return r(0, 'Letzte Woche war Pause. Der Umfang wächst erst wieder, wenn du ganz zurück bist.'); if (lage.stufe >= 3) return r(weh >= 3 ? -1 : 0, weh >= 3 ? 'Letzte Woche war der Schmerz einmal bei ' + weh + ' von 10. Darum etwas weniger.' : 'Du steigst nach der Pause in Stufen ein. Der Umfang bleibt gleich.', weh >= 3 ? 'rot' : ''); if (lage.schule >= 3 && weh < 3) return r(0, 'Letzte Woche waren Prüfungen. Der Umfang bleibt gleich.');
   if (!daten) return r(0, 'Für letzte Woche ist nichts eingetragen. Der Umfang bleibt gleich.');
   if (weh >= 3) return r(-1, 'Letzte Woche war der Schmerz einmal bei ' + weh + ' von 10. Darum etwas weniger.', 'rot');
   if (krank) return r(-1, 'Letzte Woche warst du krank. Darum fängst du etwas kleiner wieder an.', 'gelb');
@@ -214,18 +222,20 @@ F.wochenurteil = (S, mo, soll) => {
 };
 const sollVon = p => p.reduce((s, [k, m]) => { const T = F.TYP[k]; if (!T || k === 'rennen') return s; const z = F.ARTEN[T.art].plan || T.zaehlt; if (z) { s.alle++; s.amin += m; if (!T.opt) { s.n++; s.min += m; } } return s; }, { n: 0, min: 0, alle: 0, amin: 0 });
 /* Was in der Woche wirklich vorgesehen war: gewählte Option und Tausch zählen, bewusst Ausgelassenes bleibt offen */
-const sollGewaehlt = (S, v) => sollVon(v.p.map((x, i) => { const d = F.plus(v.mo, i), t = S.tausch[d]; if (t && !t.weg && t.o !== 1) return t.o !== 0 && F.TYP[t.k] ? [t.k, t.m || (t.k === x[0] ? x[1] : 0), t.x] : x; const O = t && !t.weg ? null : F.optionen(S, d); return O && O.b && O.emp === 2 ? O.b : x; }));
+const sollGewaehlt = (S, v) => sollVon(v.p.map((x, i) => { const d = F.plus(v.mo, i), t = S.tausch[d]; if (F.vollePause(S, d)) return ['ruhe', 0, {}]; if (t && !t.weg && t.o !== 1) return t.o !== 0 && F.TYP[t.k] ? [t.k, t.m || (t.k === x[0] ? x[1] : 0), t.x] : x; const O = t && !t.weg ? null : F.optionen(S, d); return O && O.b && O.emp === 2 ? O.b : x; }));
 
 /* ---------- Eine Woche des Plans, mit Gedächtnis ---------- */
 const speicher = new WeakMap();
-const zeichen = S => { let a = 0, b = 0, c = 0, n = 0; for (const i in S.einheiten) { const e = S.einheiten[i]; n++; a += e.z || 0; b += (e.min || 0) + (e.rpe || 0) * 7 + (e.schmerz || 0) * 31 + (e.weg ? 3 : 0); } for (const i in S.tage) { const t = S.tage[i]; n++; c += (t.z || 0) + (t.check ? 1 : 0) + (t.schmerz || 0) * 13 + (t.beine || 0) + (t.be || 0) * 5; } for (const i in S.tausch) { const t = S.tausch[i]; n++; b += (t.z || 0) + (t.weg ? 1 : 2) + (t.o || 0); } const P = S.profil; return [F.heute(), n, a, b, c, P.plan, P.fall, P.ziel, P.zielD, P.zielS, P.start, P.lauf, P.laufAb, P.tage, P.basisD, JSON.stringify(P.basis || 0), JSON.stringify(S.termine || 0), JSON.stringify(S.wochen || 0).length, JSON.stringify(S.steig && S.steig.lauf || 0)].join('|'); };
+const zeichen = S => { let a = 0, b = 0, c = 0, n = 0; for (const i in S.einheiten) { const e = S.einheiten[i]; n++; a += e.z || 0; b += (e.min || 0) + (e.rpe || 0) * 7 + (e.schmerz || 0) * 31 + (e.weg ? 3 : 0); } for (const i in S.tage) { const t = S.tage[i]; n++; c += (t.z || 0) + (t.check ? 1 : 0) + (t.schmerz || 0) * 13 + (t.beine || 0) + (t.be || 0) * 5; } for (const i in S.tausch) { const t = S.tausch[i]; n++; b += (t.z || 0) + (t.weg ? 1 : 2) + (t.o || 0); } const P = S.profil; return [F.heute(), n, a, b, c, P.plan, P.fall, P.ziel, P.zielD, P.zielS, P.start, P.lauf, P.laufAb, P.tage, P.basisD, JSON.stringify(P.basis || 0), JSON.stringify(S.termine || 0), JSON.stringify(S.wochen || 0).length, JSON.stringify(S.steig && S.steig.lauf || 0), JSON.stringify(S.pausen || 0), JSON.stringify(S.stufen || 0)].join('|'); };
 F.zw = (S, w) => {
   let M = speicher.get(S); const s = zeichen(S); if (!M || M.s !== s) { M = { s, w: new Map() }; speicher.set(S, M); } w = Math.max(1, w); if (M.w.has(w)) return M.w.get(w);
-  const mo = F.plus(S.profil.start, (w - 1) * 7), wi = F.wi(S, w), heute = F.heute(), jetzt = F.montag(heute), alt = (S.wochen || {})[mo]; let lv = 0, urteil = null;
-  if (w > 1) { const v = F.zw(S, w - 1), vorbei = v.mo < jetzt; if (vorbei) { urteil = F.wochenurteil(S, v.mo, sollGewaehlt(S, v)); const zwei = w > 2 && !urteil.n && !F.zw(S, w - 2).istN; lv = v.lv + (v.wi.typ === 'auf' ? (zwei && urteil.s === 0 ? -1 : urteil.s) : Math.min(0, urteil.s)); } else lv = v.lv + (v.wi.typ === 'auf' ? 1 : 0); }
+  const mo = F.plus(S.profil.start, (w - 1) * 7), wi = F.wi(S, w), heute = F.heute(), jetzt = F.montag(heute), alt = (S.wochen || {})[mo], lage = F.wocheLage(S, mo); let lv = 0, urteil = null;
+  /* Wiedereinstieg und planmäßig leichte Woche nicht doppelt kürzen */
+  if (lage.stufe + lage.voll >= 4 && wi.typ === 'leicht' && !wi.stufe) { wi.typ = 'auf'; wi.leicht = ''; }
+  if (w > 1) { const v = F.zw(S, w - 1), vorbei = v.mo < jetzt; if (vorbei) { urteil = F.wochenurteil(S, v.mo, sollGewaehlt(S, v)); const zwei = w > 2 && !urteil.n && !F.zw(S, w - 2).istN; lv = v.lv + (v.wi.typ === 'auf' ? (zwei && urteil.s === 0 ? -1 : urteil.s) : Math.min(0, urteil.s)); } else lv = v.lv + (v.wi.typ === 'auf' && v.lage.voll < 3 && v.lage.stufe < 3 && v.lage.schule < 3 ? 1 : 0); }
   /* neue Ausgangslage eingetragen: ab dieser Woche wieder von dort aus */
   if (S.profil.basisD === mo) { lv = 0; urteil = null; }
-  lv = F.klemm(lv, -3, 30); const P = S.profil, sig = ['w2', wi.k + wi.typ, F.ziel(S), P.zielD, P.zielS, F.laeuft(S) ? 1 : 0, P.laufAb || '', P.tage, JSON.stringify(P.basis || 0), JSON.stringify(Object.entries(S.termine || {}).filter(([, t]) => !t.weg)), lv].join('|'), da = alt && Array.isArray(alt.p) && alt.p.length === 7 && alt.p.every(x => Array.isArray(x) && F.TYP[x[0]] && x[1] >= 0), kopie = () => alt.p.map(x => [x[0], x[1], { ...(x[2] || {}) }]); let p;
+  lv = F.klemm(lv - F.zurueck(S, mo), -3, 30); const P = S.profil, sig = ['w2', wi.k + wi.typ, F.ziel(S), P.zielD, P.zielS, F.laeuft(S) ? 1 : 0, P.laufAb || '', P.tage, JSON.stringify(P.basis || 0), JSON.stringify(Object.entries(S.termine || {}).filter(([, t]) => !t.weg)), lv, ...(lage.tage.length || F.wochenstufe(S, mo) ? [F.pausenSig(S, mo)] : [])].join('|'), da = alt && Array.isArray(alt.p) && alt.p.length === 7 && alt.p.every(x => Array.isArray(x) && F.TYP[x[0]] && x[1] >= 0), kopie = () => alt.p.map(x => [x[0], x[1], { ...(x[2] || {}) }]); let p;
   if (da && alt.k && mo < jetzt && PH[alt.k]) { wi.k = alt.k; wi.n = PH[alt.k][0]; wi.ziel = PH[alt.k][1]; }
   /* vergangene Wochen bleiben, wie sie waren; die laufende ändert sich nur, wenn sich Einstellungen oder Termine ändern, und dann erst ab heute */
   let vor = 0; for (let i = 1; i <= 4 && w - i > 0; i++) vor = Math.max(vor, F.zw(S, w - i).lauf);
@@ -236,11 +246,11 @@ F.zw = (S, w) => {
     if (wi.typ === 'rennen' || wi.typ === 'ruhig') p = mitTerminen(S, mo, wi.typ === 'rennen' ? rennwoche(S) : danach.map(x => [...x])).map((x, i) => fest[i] || x);
     else {
       /* bei wenigen Einheiten pro Woche wird die leichte Woche erst mit einer weniger wirklich leichter */
-      const n = P.tage || 6; p = F.verteile(S, mo, bedarf(S, w, lv, wi).map(e => passend(e, gr)), fest, wi.typ === 'leicht' && n < 6 && F.ziel(S) !== 'triathlon' ? n - 1 : n);
+      const n0 = P.tage || 6, n = lage.schule >= 4 ? Math.min(n0, 4) : lage.voll ? Math.max(2, Math.min(n0, Math.ceil(n0 * (7 - lage.voll) / 7))) : n0; p = F.einstieg(S, mo, F.verteile(S, mo, bedarf(S, w, lv + (wi.plus || 0), wi).map(e => passend(e, gr)), fest, wi.typ === 'leicht' && n < 6 && F.ziel(S) !== 'triathlon' ? n - 1 : n), fest.length);
     }
   }
   let istN = 0; if (mo < jetzt) for (let i = 0; i < 7; i++) istN += F.einheitenAm(S, F.plus(mo, i)).length;
-  const r = { w, mo, wi, lv, urteil, p, sig, soll: sollVon(p), lauf: laufVon(p), istN, gr }; M.w.set(w, r); return r;
+  const r = { w, mo, wi, lv, urteil, p, sig, soll: sollVon(p), lauf: laufVon(p), istN, gr, lage }; M.w.set(w, r); return r;
 };
 /* hält den Plan der laufenden Woche fest, damit spätere Änderungen nicht die Vergangenheit umschreiben. Gibt an, ob etwas zu speichern ist. */
 F.planMerken = S => {
@@ -250,6 +260,9 @@ F.planMerken = S => {
 /* Was die Steigerung diese Woche entschieden hat, in einem Satz */
 F.steigerungText = S => {
   const w = F.planwoche(S, F.heute()); if (w < 1) return null; const z = F.zw(S, w), v = w > 1 ? F.zw(S, w - 1) : null;
+  const heute = F.heute(), pa = F.pauseAm(S, heute), rk = F.rueckkehr(S, heute), st = rk && rk.stufen.find(x => x.von <= heute && heute <= x.bis);
+  if (pa) return { t: pa.voll ? 'Pause: ' + F.PAUSEN[pa.art].t : 'Prüfungszeit: weniger Einheiten, höchstens 45 Minuten. Danach geht es normal weiter.', f: '' }; if (st) return { t: 'Zurück nach der Pause, Schritt ' + (st.i + 1) + ' von ' + st.alle + ': ' + st.t, f: '' };
+  if (z.wi.stufe === 'schwer') return { t: z.wi.text, f: '' }; if (z.wi.stufe === 'leicht') return { t: z.wi.leicht, f: '' };
   if (z.wi.typ === 'leicht') return { t: 'Leichte Woche: rund ein Drittel weniger. Danach geht es weiter.', f: '' }; if (z.wi.typ === 'rennen') return { t: 'Rennwoche: kurz und leicht, damit du frisch bist.', f: 'gruen' }; if (z.wi.typ === 'ruhig') return { t: 'Nach dem Rennen zählt Erholung.', f: '' };
   if (!z.urteil) return { t: 'Du startest mit dem, was du jetzt schon schaffst. Mehr wird es nur, wenn eine Woche gut war.', f: '' };
   if (v && v.wi.typ === 'leicht' && z.urteil.s >= 0) return { t: 'Nach der leichten Woche geht es auf dem alten Stand weiter.', f: '' }; return z.urteil;

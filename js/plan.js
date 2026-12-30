@@ -37,12 +37,14 @@ F.TYP = {
   gehzug: { art: 'gehen', n: 'Zügiges Gehen', zone: 1, rpe: 3, amp: 'gruen gelb', zaehlt: 1, zweck: 'Zügig gehen bringt den Kreislauf in Schwung und bereitet die Beine aufs Laufen vor.' },
   gehen: { art: 'gehen', n: 'Spaziergang', zone: 1, rpe: 1, amp: 'gruen gelb', zweck: 'Lockere Bewegung zur Erholung. Zählt nicht als Einheit.' },
   ruhe: { art: 'ruhe', n: 'Ruhetag', rpe: 0, amp: 'gruen gelb rot', zweck: 'Heute wird dein Körper stärker. Schlaf und Essen gehen vor.' },
+  testtag: { art: 'sonst', n: 'Testtag', rpe: 7, amp: 'gruen', zaehlt: 1, zweck: 'Sprint, Sprung und Ausdauer, immer gleich gemessen. So siehst du, was dein Training bringt.' },
   rennen: { art: 'laufen', n: 'Renntag', rpe: 8, amp: 'gruen gelb', zaehlt: 1, zweck: 'Heute zeigst du, was du kannst. Ruhig anfangen, stark aufhören.' }
 };
 const B = (n, min, z, t) => ({ n, s: Math.round(min * 60), z, t: t || '' });
 /* So geht es: Tipps zur Einheit, für beide Pläne gleich. Mögliche Probleme je Plan stehen in auswahl.js. */
 const DRAUSSEN = 'Nur draußen, immer mit Helm und Licht. Glatt, nass oder dunkel? Dann nimm die andere Option.';
 const TIPPS = {
+  testtag: ['Am Tag davor nichts Hartes, gut schlafen und essen.', 'Nimm ein Maßband, Kreide oder zwei Hütchen und jemanden zum Stoppen mit.', 'Immer gleich: gleicher Boden, gleiche Schuhe, etwa gleiche Uhrzeit.'],
   schwimmen: ['Im Wasser ist der Puls niedriger als an Land. Richte dich nach dem Gefühl.', 'Ruhiger, langer Armzug. Kraul und Brust dürfen sich abwechseln.'],
   schwimm_tempo: ['Zügig heißt sauber und schnell, nicht wild. Alle Bahnen gleich schnell.', 'Im Wasser ist der Puls niedriger als an Land. Richte dich nach dem Gefühl.'],
   rad: [DRAUSSEN, 'Flache, ruhige Strecke und ein leichter Gang.'],
@@ -142,7 +144,9 @@ F.vorStart = (S, d) => !!S.profil.seit && d < S.profil.seit;
    o: 1 oder 2 = Option, 3 = getauscht, 0 = heute nicht. nimm = so tun, als wäre diese Option gewählt. */
 F.roh = (S, d, nimm) => {
   const w = F.planwoche(S, d); if (w < 1) return null; if (F.vorStart(S, d)) return { k: 'ruhe', m: 0, x: {}, w, von: null, getauscht: false, o: 1 };
-  const O = F.optionen(S, d), t0 = S.tausch[d], t = t0 && !t0.weg ? t0 : null; let o, q;
+  const t0 = S.tausch[d], t = t0 && !t0.weg ? t0 : null, pa = F.vollePause(S, d); /* in der Pause gilt die Pause, außer sie hat danach selbst etwas gewählt */
+  if (pa && !nimm && !(t && t.o !== 0 && (t.z || 0) > (pa.z || 0))) return { k: 'ruhe', m: 0, x: { pause: pa.art }, w, von: null, getauscht: false, o: 1 };
+  const O = F.optionen(S, d); let o, q;
   if (nimm) { o = nimm === 2 && O.b ? 2 : 1; q = o === 2 ? O.b : O.a; }
   else if (t && F.TYP[t.k]) { o = t.o === 2 || t.o === 0 ? t.o : 3; q = [t.k, t.m || 0, t.x]; }
   else { o = t && t.o === 1 ? 1 : O.emp; q = o === 2 ? O.b : O.a; }
@@ -162,6 +166,7 @@ F.einheit = (S, d, ohneAmpel, nimm) => {
   if (voll || !a.f || a.f === 'gruen' || k === 'ruhe') { /* wie geplant */ }
   else if (a.f === 'rot' && !selbst) { geaendert = 'Empfehlung: heute Pause. ' + T0.n + ' musst du nicht nachholen.'; k = 'ruhe'; m = 0; x = {}; pause = true; }
   else if (a.stark && k !== 'gehen' && (!selbst || t.wie === 'locker')) { const rad = T0.art === 'rad' && k !== 'koppel'; k = rad ? 'rad_locker' : 'gehen'; m = 25; x = {}; geaendert = 'Heute nur locker oder frei. Nichts davon musst du nachholen.'; }
+  else if (k === 'testtag') geaendert = 'Empfehlung: Verschieb den Testtag. Müde gemessen sagt der Wert wenig.';
   else if (T0.art !== 'kraft' && k !== 'gehen') {
     const alt = m, flott = !!SANFT[k] || !!x.tempo || !!x.steig; k = SANFT[k] || k; if (k !== 'laufstufe') { x = x.v ? { v: x.v } : {}; m = Math.max(T0.art === 'laufen' ? 15 : 20, rund(Math.min(alt, 60) * .75)); }
     geaendert = k === 'laufstufe' ? wer + 'heute nur, wenn es sich gut anfühlt. Kürzer geht immer.' : (eigen ? 'Heute kürzer: ' : wer) + m + ' statt ' + alt + ' Minuten' + (flott ? ', ohne Tempo' : '') + '.' + (eigen ? ' Zählt nicht für die Steigerung.' : '');
@@ -171,12 +176,12 @@ F.einheit = (S, d, ohneAmpel, nimm) => {
 /* bei Krämpfen oder Rückenschmerz kein Heben aus der Hüfte */
 const HEBEN = ['rdl', 'slrdl'];
 F.krampf = t => (t.bw || []).some(b => b === 'k' || b === 'r');
-const FREI = { spiel: ['Spieltag', 'Heute zählt nur das Spiel. Vorher gut essen, danach locker auslaufen oder gehen.'], hockey: ['Hockeytag', 'Das Hockeytraining ist heute deine Einheit. Mehr brauchst du nicht.'], zu: ['Freier Tag', 'Den Tag hast du dir frei gehalten.'], nicht: ['Heute nicht', 'Ausgelassen ist völlig in Ordnung. Du musst nichts nachholen.'] };
+const FREI = { spiel: ['Spieltag', 'Heute zählt nur das Spiel. Vorher gut essen, danach locker auslaufen oder gehen.'], hockey: ['Hockeytag', 'Das Hockeytraining ist heute deine Einheit. Mehr brauchst du nicht.'], zu: ['Freier Tag', 'Den Tag hast du dir frei gehalten.'], nicht: ['Heute nicht', 'Ausgelassen ist völlig in Ordnung. Du musst nichts nachholen.'], nach: ['Nachspüren', 'Wie geht es dir nach der Probe?'], pause: ['Pause', ''] };
 F.bau = (S, k, m, x = {}, mehr = {}) => {
   if (k === 'laufstufe' || k === 'rad_int' || F.REIHEN[k]) m = F.minuten(k, 0, x);
   const T = F.TYP[k], p = S.profil.plan, u = { k, art: T.art, n: T.n, zone: T.zone || null, rpe: T.rpe, opt: !!T.opt, zweck: T.zweck, m, x, zaehlt: !!(F.ARTEN[T.art].plan || T.zaehlt), ...mehr };
-  if (k === 'ruhe') for (const f in FREI) if (x[f]) { [u.n, u.zweck] = FREI[f]; u.frei = f; if (f === 'nicht' && mehr.d && mehr.d !== F.heute()) u.n = 'Ausgelassen'; }
-  if (k === 'schwimm' && m > 32) u.zone = 2;
+  if (k === 'ruhe') for (const f in FREI) if (x[f]) { [u.n, u.zweck] = FREI[f]; u.frei = f; if (f === 'nicht') { const t = mehr.d && (S.tausch || {})[mehr.d]; if (t && t.tr && !t.weg) { u.n = 'Frei'; u.zweck = 'Dein Trainer gibt dir frei. Erhol dich gut.'; } else if (mehr.d && mehr.d !== F.heute()) u.n = 'Ausgelassen'; } if (f === 'pause') { u.n = F.PAUSEN[x.pause].n; u.zweck = F.PAUSEN[x.pause].t; } }
+  if (k === 'schwimm' && m > 32) u.zone = 2; if (x.probe) { u.n = { rad: 'Rennrad', laufen: 'Laufen', schwimmen: 'Schwimmen' }[u.art] + ' zur Probe'; u.zone = 1; u.zweck = '10 bis 20 Minuten locker. Fühlst du dich dabei und morgen gut, geht es weiter.'; }
   if (k === 'laufstufe') u.n = 'Geh-Lauf-Stufe ' + ((x.stufe || 0) + 1);
   if (x.test) u.test = true;
   if (T.art === 'kraft') {

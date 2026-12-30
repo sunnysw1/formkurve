@@ -47,7 +47,7 @@ F.leer = () => ({
   v: F.FASSUNG,
   profil: { name: '', jahr: null, groesse: null, gewicht: null, maxpuls: null, plan: 'bein', fall: 'A', lauf: true, laufAb: '', v: 2, start: F.montag(F.heute()), seit: '', ziel: '', zielD: '', zielS: 'sprint', basis: {}, tage: 6, z: 0 },
   einst: { farbe: 'rosa', modus: 'hell', figur: '', ton: true, stimme: true, laut: false, erin: {}, kacheln: ['rp', 'hfv', 'bb', 'schritte'], supp: [...F.SUPP], gew: [...F.GEW], gewab: {}, gewv: F.GEWV, z: 0 },
-  tage: {}, einheiten: {}, tausch: {}, tests: {}, kurven: {}, termine: {}, steig: {}, wochen: {}, komm: {}, zyklus: {}, live: null
+  tage: {}, einheiten: {}, tausch: {}, tests: {}, kurven: {}, termine: {}, steig: {}, wochen: {}, komm: {}, pausen: {}, stufen: {}, zyklus: {}, live: null
 });
 const obj = o => o && typeof o === 'object' && !Array.isArray(o) ? o : {};
 F.heil = roh => {
@@ -63,12 +63,14 @@ F.heil = roh => {
   if (!['', 'feld', 'laufen', 'triathlon'].includes(r.profil.ziel)) r.profil.ziel = ''; if (!F.gueltig(r.profil.zielD || '')) r.profil.zielD = ''; if (!F.gueltig(r.profil.seit || '')) r.profil.seit = ''; r.profil.basis = obj(r.profil.basis); r.profil.tage = F.klemm(+r.profil.tage || 6, 3, 6); r.zyklus = obj(S.zyklus);
   ['kacheln', 'supp', 'gew'].forEach(k => { if (!Array.isArray(r.einst[k])) r.einst[k] = L.einst[k]; });
   F.auswahlHeilen(r.einst, S.einst && typeof S.einst === 'object' ? S.einst.gewv : F.GEWV);
-  ['tage', 'einheiten', 'tausch', 'tests', 'kurven', 'termine', 'steig', 'wochen', 'komm'].forEach(k => {
+  ['tage', 'einheiten', 'tausch', 'tests', 'kurven', 'termine', 'steig', 'wochen', 'komm', 'pausen', 'stufen'].forEach(k => {
     r[k] = obj(S[k]); Object.keys(r[k]).forEach(i => { if (!r[k][i] || typeof r[k][i] !== 'object') delete r[k][i]; });
   });
   ['tage', 'kurven'].forEach(k => Object.keys(r[k]).forEach(d => { if (!F.gueltig(d)) delete r[k][d]; }));
   if (!['', 'dunkel', 'blond'].includes(r.einst.figur)) r.einst.figur = ''; r.einst.erin = obj(r.einst.erin);
   Object.keys(r.einheiten).forEach(i => { const e = r.einheiten[i]; if (!e.weg && !F.gueltig(e.d)) delete r.einheiten[i]; else e.id = i; });
+  /* ältere Profile kennen ihren ersten Tag nicht: ab dem ersten Eintrag zählen, davor konnte nichts ausfallen */
+  if (!r.profil.seit) { const e = [...Object.keys(r.tage), ...Object.keys(r.tausch), ...Object.values(r.einheiten).filter(x => !x.weg).map(x => x.d)].filter(F.gueltig).sort()[0]; if (e && F.gueltig(r.profil.start || '') && e > r.profil.start) r.profil.seit = e; }
   r.v = F.FASSUNG; r.live = S.live && typeof S.live === 'object' ? S.live : null;
   return r;
 };
@@ -88,7 +90,7 @@ F.WERTE = {
 };
 F.ARTEN = {
   kraft: { n: 'Kraft', c: 'kraft', plan: 1 }, rad: { n: 'Rennrad', c: 'rad', plan: 1 }, laufen: { n: 'Laufen', c: 'laufen', plan: 1 }, schwimmen: { n: 'Schwimmen', c: 'schwimmen', plan: 1 },
-  gehen: { n: 'Spaziergang', c: 'ruhe' }, ruhe: { n: 'Ruhe', c: 'ruhe' }, hockey: { n: 'Hockey', c: 'sonst' }, mobil: { n: 'Beweglichkeit', c: 'ruhe' }, sonst: { n: 'Anderes', c: 'sonst' }
+  gehen: { n: 'Spaziergang', c: 'ruhe' }, ruhe: { n: 'Ruhe', c: 'ruhe' }, hockey: { n: 'Hockey', c: 'sonst' }, mobil: { n: 'Beweglichkeit', c: 'ruhe' }, sonst: { n: 'Anderes', c: 'sonst' }, ball: { n: 'Balltechnik', c: 'sonst' }
 };
 F.GEFUEHL = [null, 'Schwer', 'Müde', 'Neutral', 'Gut', 'Sehr gut'];
 F.RPE = ['Ruhe', 'Sehr leicht', 'Leicht', 'Mäßig', 'Etwas anstrengend', 'Anstrengend', 'Deutlich anstrengend', 'Sehr anstrengend', 'Sehr hart', 'Extrem hart', 'Alles gegeben'];
@@ -153,7 +155,7 @@ F.effizienz = e => e.km > 0 && e.puls > 0 && e.min > 0 && e.k !== 'koppel' ? e.k
 F.pace = e => e.km > 0 && e.min > 0 ? e.min * 60 / e.km : null;
 
 /* Zählt eine eingetragene Aktivität als Einheit des Plans? extra = zusätzlich zum Plan gemacht */
-F.zaehltE = e => !e.extra && (!!(F.ARTEN[e.art] && F.ARTEN[e.art].plan) || ['gehzug', 'rennen'].includes(e.k));
+F.zaehltE = e => !e.extra && (!!(F.ARTEN[e.art] && F.ARTEN[e.art].plan) || ['gehzug', 'rennen', 'testtag'].includes(e.k));
 
 /* ---------- Woche ---------- */
 F.woche = (S, mo) => {

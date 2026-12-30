@@ -40,9 +40,9 @@ Z.schwierig = (S, d, n = 12) => { const m = Z.muster(S, d), i = Z.info(S, d); if
 /* Vorschlag: lange und harte Einheiten von diesen Tagen auf einen anderen Tag derselben Woche legen */
 const schwer = k => F.HART.includes(k) || ['lauf_fahrt', 'schwimm_tempo', 'schwimm_lang'].includes(k), LEICHT = ['rad_locker', 'schwimm', 'schwimm_technik', 'gehen', 'gehzug', 'ruhe', 'lauf', 'rad_grund'];
 Z.vorschlag = (S, d) => {
-  if (!Z.an(S) || S.zyklus.voraus === false) return []; const X = Z.schwierig(S, d), aus = [], weg = new Set();
+  if (!Z.an(S) || S.zyklus.voraus === false) return []; const ruht = q => !!F.pauseAm && !!(F.pauseAm(S, q) || F.stufeAm(S, q)), X = Z.schwierig(S, d).filter(x => !ruht(x)), aus = [], weg = new Set();
   for (const x of X) { if ((S.zyklus.nein || {})[x] || (S.tausch[x] && !S.tausch[x].weg)) continue; const a = F.roh(S, x); if (!a || !schwer(a.k)) continue; const mo = F.montag(x); let best = null;
-    for (let i = 0; i < 7; i++) { const y = F.plus(mo, i); if (y <= d || y === x || X.includes(y) || weg.has(y) || (S.tausch[y] && !S.tausch[y].weg)) continue; const b = F.roh(S, y); if (!b || !LEICHT.includes(b.k) || b.x.spiel || b.x.hockey || b.x.zu) continue; const kraft = ['haupt', 'zusatz', 'erhalt']; if (kraft.includes(a.k) && [-1, 1].some(q => { const n = F.roh(S, F.plus(y, q)); return n && F.plus(y, q) !== x && kraft.includes(n.k); })) continue; const p = Math.abs(F.abstand(x, y)) + (b.k === 'ruhe' ? 1.5 : 0); if (!best || p < best.p) best = { p, y, b }; }
+    for (let i = 0; i < 7; i++) { const y = F.plus(mo, i); if (y <= d || y === x || X.includes(y) || weg.has(y) || ruht(y) || (S.tausch[y] && !S.tausch[y].weg)) continue; const b = F.roh(S, y); if (!b || !LEICHT.includes(b.k) || b.x.spiel || b.x.hockey || b.x.zu) continue; const kraft = ['haupt', 'zusatz', 'erhalt']; if (kraft.includes(a.k) && [-1, 1].some(q => { const n = F.roh(S, F.plus(y, q)); return n && F.plus(y, q) !== x && kraft.includes(n.k); })) continue; const p = Math.abs(F.abstand(x, y)) + (b.k === 'ruhe' ? 1.5 : 0); if (!best || p < best.p) best = { p, y, b }; }
     if (best) { weg.add(best.y); aus.push({ d: x, k: a.k, m: a.m, auf: best.y, k2: best.b.k }); } }
   return aus;
 };
