@@ -7,11 +7,18 @@ const sek = () => F.jetzt() / 1000, kgT = v => z(v, v % 1 ? 1 : 0) + ' kg';
 let iv = 0, fenster = null, figur = null;
 
 /* ---------- Töne, Vibration, Bildschirm ---------- */
-let ac = null, toene = [];
-const wecken = () => { try { ac = ac || new (globalThis.AudioContext || globalThis.webkitAudioContext)(); if (ac.state !== 'running') ac.resume().catch(() => {}); } catch (e) { ac = null; } };
-const ruhig = () => { toene.forEach(o => { try { o.stop(); } catch (e) {} }); toene = []; };
+let ac = null, toene = [], frei0 = 0;
+/* Steht das iPhone auf lautlos, bleiben Töne aus Web-Apps stumm, dafür läuft Musik daneben weiter. Mit „laut“ spielen sie trotzdem, dann hält andere Musik an. */
+const tonart = () => { try { const q = navigator.audioSession, w = A.S && A.S.einst.laut && F.klang(A.S) !== 'stumm' ? 'playback' : 'auto'; if (q && q.type !== w) q.type = w; } catch (e) {} };
+/* nach dem Training den Ton wieder freigeben */
+const tonFrei = () => { if (ac && ac.state === 'running' && !(A.S && A.S.live)) ac.suspend().catch(() => {}); };
+const wecken = () => { clearTimeout(frei0); tonart(); try { ac = ac || new (globalThis.AudioContext || globalThis.webkitAudioContext)(); if (ac.state !== 'running') ac.resume().catch(() => {}); } catch (e) { ac = null; } };
+const ruhig = () => { toene.forEach(o => { try { o.stop(); } catch (e) {} }); toene = []; takt = null; clearTimeout(frei0); frei0 = setTimeout(tonFrei, 1500); };
 const ton = (dt, folge) => { if (!ac || !A.S || !A.S.einst.ton) return; folge.forEach(([t, hz, d]) => { if (dt + t < 0) return; try { const o = ac.createOscillator(), g = ac.createGain(), s = ac.currentTime + dt + t; o.frequency.value = hz; g.gain.setValueAtTime(.0001, s); g.gain.exponentialRampToValueAtTime(.35, s + .02); g.gain.exponentialRampToValueAtTime(.0001, s + d); o.connect(g).connect(ac.destination); o.start(s); o.stop(s + d + .03); toene.push(o); } catch (e) {} }); };
 const WECHSEL = [[-3, 740, .13], [-2, 740, .13], [-1, 740, .13], [0, 1046, .5]], LOS = [[0, 740, .2], [.3, 740, .2], [.6, 988, .34]], FERTIG = [[0, 784, .18], [.2, 988, .18], [.4, 1175, .5]];
+/* Nach Ansagen oder Anrufen hält Safari den Ton manchmal an. Dann wieder wecken und neu planen, sonst kämen die Töne zu spät. */
+let takt = null, geweckt = 0; const tonPruefen = () => { if (!ac || !toene.length) return; const j = performance.now() / 1000; if (ac.state !== 'running') { if (j - geweckt < 2) return; geweckt = j; ac.resume().then(() => { if (A.S && A.S.live) planen(); }).catch(() => {}); takt = null; return; } if (takt && takt.ac === ac && Math.abs(j - takt.j - (ac.currentTime - takt.c)) > .25) { takt = null; planen(); return; } if (!takt || takt.ac !== ac) takt = { ac, j, c: ac.currentTime }; };
+F.nachStimme = () => tonPruefen();
 const brumm = m => { try { navigator.vibrate && navigator.vibrate(m); } catch (e) {} };
 let sperre = null, wach = false;
 const bildschirm = an => { wach = an; if (!navigator.wakeLock) return; if (an && !sperre) navigator.wakeLock.request('screen').then(s => { sperre = s; s.addEventListener('release', () => { sperre = null; }); if (!wach) s.release().catch(() => {}); }).catch(() => {}); if (!an && sperre) { sperre.release().catch(() => {}); sperre = null; } };
@@ -32,9 +39,11 @@ const planen = () => {
   if (L.art === 'kraft') { if (L.pause && L.pause.bis > F.jetzt()) ton((L.pause.bis - F.jetzt()) / 1000, LOS); if (L.halt) haltToene(L); return; }
   if (!L.seit) return; const { pos } = lage(L); let a = 0; L.bl.forEach((b, i) => { a += b.s; if (a > pos + .2) ton(a - pos, i === L.bl.length - 1 ? FERTIG : WECHSEL); });
 };
+/* Lautsprecher: ein Tipp schaltet stumm, der nächste wieder ein */
+const klangTaste = (k = '') => { const m = F.klang(A.S) === 'stumm'; return `<button type="button" class="rund ${k}" data-a="ton" aria-pressed="${!m}" aria-label="Ton">${ic(m ? 'stumm' : 'ton')}</button>`; };
 const HIN = { rad: 'Handy in die Tasche oder in die Halterung. Tippen nur im Stand.', laufen: 'Handy an den Arm oder in die Tasche. Bildschirm an lassen, dann hörst du die Signale.', schwimmen: 'Das Handy bleibt trocken am Beckenrand. Die Meter trägst du danach ein.', gehen: 'Nimm dir Zeit.', koppel: 'Erst Rennrad, dann gleich weiter mit Laufen. Leg die Laufschuhe bereit.' };
 const ausdauerHTML = (S, L) => {
-  const g = summe(L); return `<div class="oben"><button type="button" class="rund" data-a="zu" aria-label="Verkleinern, die Zeit läuft weiter">${ic('runter')}</button><h1 class="mitte" style="font-size:20px">${esc(L.n)}</h1><button type="button" class="rund" data-a="ton" aria-pressed="${!!S.einst.ton}" aria-label="Signaltöne">${ic(S.einst.ton ? 'ton' : 'stumm')}</button></div>
+  const g = summe(L); return `<div class="oben"><button type="button" class="rund" data-a="zu" aria-label="Verkleinern, die Zeit läuft weiter">${ic('runter')}</button><h1 class="mitte" style="font-size:20px">${esc(L.n)}</h1>${klangTaste()}</div>
 <div class="mitte" style="min-height:66px"><h2 id="l-n" style="font-size:23px"></h2><p class="leise" id="l-t" style="margin-top:3px"></p></div>
 <div class="uhr"><svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="91" fill="none" stroke="var(--spur)" stroke-width="8"/><circle id="l-r" cx="100" cy="100" r="91" fill="none" stroke="var(--a)" stroke-width="8" stroke-linecap="round" stroke-dasharray="0 999"/></svg><div class="mitte2" role="timer"><span class="klein leise" id="l-o"></span><span class="gross" id="l-z"></span><b class="fett" id="l-zo"></b><span class="klein leise" id="l-p"></span></div></div>
 <div class="stapel" style="align-content:end"><div class="zonen" aria-hidden="true">${[1, 2, 3, 4, 5].map(i => `<i data-z="${i}"></i>`).join('')}</div><div class="menge" id="l-w"></div><div class="ablauf" aria-hidden="true">${F.ablauf(L.bl).map(b => `<i style="flex:${(b.s / g * 100).toFixed(2)} 1 0"></i>`).join('')}</div><p class="klein leise mitte" id="l-d" style="min-height:20px"></p><div class="umbruch" id="l-s" style="justify-content:center"></div></div>
@@ -42,9 +51,54 @@ const ausdauerHTML = (S, L) => {
 };
 const setz = (id, t) => { const e = fenster && $('#' + id, fenster); if (e && e.textContent !== t) e.textContent = t; return e; };
 let tempo = null, sig = '';
+/* ---------- Ansagen: beim Wechsel, kurz vorher, zur Halbzeit, beim Trinken und beim Puls ---------- */
+let sp = { L: null, i: -1, m: {} }; F.NACHTON = 420;
+const einmal = (k, t) => { if (sp.m[k]) return; sp.m[k] = 1; F.sag(typeof t === 'function' ? t() : t); };
+const ansage = (L, i) => L.k === 'warm' && !L.bl[i] ? 'Fertig aufgewärmt. Viel Erfolg!' : F.ansage(L.bl, i);
+const angesagt = (L, i) => { sp = { L, i, m: {}, trink: sp.L === L ? sp.trink : undefined, rat: sp.L === L ? sp.rat : 0 }; };
+const sprechen = (L, B, q, rt) => {
+  if (!L.seit || F.klang(A.S) !== 'stimme') { if (sp.L !== L || sp.i !== B.i) angesagt(L, B.i); return; }
+  if (sp.L !== L || sp.i !== B.i) { const weiter = sp.L === L && B.i === sp.i + 1; angesagt(L, B.i); if (weiter && (!B.b || B.um < 5)) setTimeout(() => { if (A.S && A.S.live === L && sp.i === B.i) F.sag(ansage(L, B.i)); }, F.NACHTON); return; }
+  if (!B.b) return; const r = B.rest, s = B.b.s, v = L.k === 'warm' ? '' : F.vorschau(L.bl, B.i), sportart = jetztSport(L, B);
+  if (v && s >= 40 && r <= 14 && r > 7) einmal('vor', v); else if (!v && s >= 60 && L.bl[B.i + 1] && r <= 10.6 && r > 7) einmal('zehn', 'Noch 10 Sekunden');
+  if (s >= 1200 && B.um >= s / 2 && B.um < s / 2 + 4) einmal('halb', () => 'Halbzeit. Noch ' + Math.round(r / 60) + ' Minuten.');
+  /* lange Radfahrten: alle 15 Minuten ans Trinken denken */
+  const t = Math.floor(q.echt / 900); if (sp.trink === undefined) sp.trink = t; if (sportart === 'rad' && L.min >= 60 && t > sp.trink) { sp.trink = t; if (r > 60 && s >= 300) F.sag('Trinken nicht vergessen.'); }
+  if (rt && rt !== 'gut' && sek() - (sp.rat || 0) > 90) { sp.rat = sek(); F.sag(RAT[rt]); }
+};
+/* ---------- Bildschirm sperren: für die Tasche, damit nichts aus Versehen getippt wird ---------- */
+let halt0 = 0;
+const sperrTakt = (L, B, q) => { const e = $('.sperre', fenster); if (!e) return; const t = (i, x) => { const y = $(i, e); if (y.textContent !== x) y.textContent = x; }; t('b', F.uhr(B.b ? Math.ceil(B.rest - .05) : q.echt)); t('p', B.b ? B.b.n : 'Geschafft'); };
+F.akt.sperren = () => {
+  if (!fenster || $('.sperre', fenster)) return; F.stimmeWecken(); const e = document.createElement('div'), auf1 = () => { clearTimeout(halt0); e.remove(); }; e.className = 'sperre'; e.innerHTML = `<p></p><b role="timer"></b><button type="button">Zum Entsperren halten</button>`; fenster.append(e); const k = $('button', e), los = () => { clearTimeout(halt0); k.classList.remove('haelt'); };
+  k.addEventListener('pointerdown', () => { k.classList.add('haelt'); clearTimeout(halt0); halt0 = setTimeout(auf1, 900); }); ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => k.addEventListener(n, los)); k.addEventListener('contextmenu', x => x.preventDefault());
+  /* Bedienung mit Tastatur oder Vorlesefunktion: dort genügt ein Tipp */
+  k.addEventListener('click', x => { if (x.detail === 0) auf1(); }); k.focus({ preventScroll: true }); ticken();
+};
+/* ---------- Geführtes Aufwärmen: Figur statt Ring, die Uhr klein in der Ecke ---------- */
+let bildI = null;
+const warmHTMLlive = (S, L) => { const g = summe(L); return `<div class="oben"><button type="button" class="rund" data-a="zu" aria-label="Verkleinern, die Zeit läuft weiter">${ic('runter')}</button><h1 class="mitte" style="font-size:20px">${esc(L.n)}</h1>${klangTaste()}</div>
+<div class="buehne3 s-laufen warmbild"><div id="w-b"></div><div class="uhr klein"><svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="91" fill="none" stroke="rgba(43,35,48,.14)" stroke-width="15"/><circle id="l-r" cx="100" cy="100" r="91" fill="none" stroke="var(--a)" stroke-width="15" stroke-linecap="round" stroke-dasharray="0 999"/></svg><div class="mitte2" role="timer"><span class="gross" id="l-z"></span></div></div></div>
+<div class="mitte" style="min-height:104px"><small class="leise" id="l-zo"></small><h2 id="l-n" style="font-size:25px"></h2><p class="leise" id="l-t" style="margin-top:4px"></p></div>
+<div class="stapel" style="align-content:end"><div class="ablauf" aria-hidden="true">${L.bl.map(b => `<i style="flex:${(b.s / g * 100).toFixed(2)} 1 0"></i>`).join('')}</div><p class="klein leise mitte" id="l-d" style="min-height:20px"></p><div class="umbruch" id="l-s" style="justify-content:center"></div><div id="l-w" hidden></div></div>
+<div class="stapel eng"><div class="steuer"><span><button type="button" class="rund" data-a="liveZurueck" aria-label="Übung zurück">${ic('hinten')}</button>Zurück</span><span><button type="button" class="rund gross" data-a="liveAb" id="l-ab"></button><em id="l-abt" style="font-style:normal"></em></span><span><button type="button" class="rund" data-a="liveVor" aria-label="Nächste Übung">${ic('vor')}</button>Weiter</span></div><button type="button" class="textknopf" data-a="liveEnde" id="l-e" style="justify-self:center">Beenden</button></div>`; };
+const warmBild = (L, B) => {
+  const e = $('#w-b', fenster), i = B.b ? B.i : -1; if (!e || bildI === i) return; bildI = i; if (figur) { figur.ende(); figur = null; } const S = A.S, v = F.variante(S), f = B.b ? B.b.f : 'jubel';
+  if (f === 'jubel') { e.innerHTML = F.figurbild(`bilder/cheer_${v}.webp`); return; } if (!f || f === 'ball') { e.innerHTML = `<span class="ballbild">${ic(f ? 'hockey' : 'mobil')}</span>`; return; }
+  e.innerHTML = '<canvas aria-hidden="true"></canvas>'; const c = $('canvas', e); figur = ['laufen', 'gehen'].includes(f) ? F.schleife(c, f, v) : F.uebfigur(c, S, f); figur && figur.los();
+};
+const warmFertig = () => {
+  const S = A.S, L = S.live, d = L.d, g = summe(L); if (L.seit) halten(L); const da = lage(L).pos >= g * .5; S.live = null; if (F.puls.an()) F.puls.trennen(); ruhig(); if (lage(L).pos < g - 1) F.schweig(); if (da) F.setzTag(d, { warm: 1 }); F.sichern(true); F.alleZu(); F.zeige(); ticken(); F.meldung(da ? 'Aufgewärmt. Viel Erfolg!' : 'Aufwärmen beendet');
+};
+F.akt.warmListe = () => { if (F.stapel.length) F.zu(true); F.warmSeite(); };
+F.akt.warmStart = (el, art) => {
+  const S = A.S; wecken(); if (S.live) return F.akt.live(); const u = F.aufwaermen(S, art === 'kurz'), k = F.aufwaermen(S, 1);
+  if (art === 'lang' && !el.dataset.fest) { F.stimmeWecken(); F.blatt(`${kopf('Aufwärmen')}<p>Leg das Handy an den Rand oder steck es in die Tasche. ${F.klang(S) === 'stimme' ? 'Die Stimme sagt dir jede Übung an.' : 'Bei jedem Wechsel siehst du die nächste Übung.'}</p><button type="button" class="taste" data-a="warmStart" data-x="lang" data-fest="1">${ic('start')}Ganz, ${u.min} Minuten</button><button type="button" class="taste zweit" data-a="warmStart" data-x="kurz">Kurz, ${k.min} Minuten</button><button type="button" class="taste ruhig" data-a="warmListe">Übungen ansehen</button>`); return; }
+  S.live = neueAusdauer(S, u, F.heute()); F.sichern(true); F.alleZu(); F.zeige(); F.akt.live(); F.akt.liveAb();
+};
 const ausdauerTakt = L => {
-  const S = A.S, q = lage(L), g = summe(L), B = block(L, q.pos), an = !!L.seit, bereit = !L.start, SP = jetztSport(L, B), wort = B.b && B.b.w, p = B.b && !wort && SP !== 'schwimmen' ? F.zpuls(S, B.b.z) : null, R = F.ablauf(L.bl), km = SP === 'laufen' && L.k === 'koppel' ? L.kml || 0 : L.km;
-  setz('l-n', bereit ? 'Bereit?' : B.b ? B.b.n : 'Plan geschafft'); const pj = F.puls.jetzt(), rt = raten(L, B, p), lt = setz('l-t', bereit ? (F.kommentare(S, L.d).map(k => 'Dein Trainer: ' + k.t)[0] || HIN[L.k] || HIN[L.sport] || '') : RAT[rt] || (B.b ? B.b.t : 'Mach locker weiter oder beende die Einheit.')); lt.className = RAT[rt] ? 'rat ' + rt : 'leise';
+  const S = A.S, q = lage(L), g = summe(L), B = block(L, q.pos), an = !!L.seit, bereit = !L.start, SP = jetztSport(L, B), wort = B.b && B.b.w, p = B.b && !wort && SP !== 'schwimmen' ? F.zpuls(S, B.b.z) : null, R = L.k === 'warm' ? L.bl : F.ablauf(L.bl), km = SP === 'laufen' && L.k === 'koppel' ? L.kml || 0 : L.km;
+  setz('l-n', bereit ? 'Bereit?' : B.b ? B.b.n : L.k === 'warm' ? 'Aufgewärmt' : 'Plan geschafft'); if (L.k === 'warm') warmBild(L, B); const pj = F.puls.jetzt(), rt = raten(L, B, p), lt = setz('l-t', bereit ? (F.kommentare(S, L.d).map(k => 'Dein Trainer: ' + k.t)[0] || (L.k === 'warm' ? (F.klang(S) === 'stimme' ? 'Die Stimme sagt dir jede Übung an.' : 'Lass den Bildschirm an, dann siehst du jede Übung.') : HIN[L.k] || HIN[L.sport]) || '') : RAT[rt] || (B.b ? B.b.t : L.k === 'warm' ? 'Jetzt geht es los. Viel Erfolg!' : 'Mach locker weiter oder beende die Einheit.')); lt.className = RAT[rt] ? 'rat ' + rt : 'leise';
   setz('l-o', B.b ? (bereit ? B.b.n : an ? 'Noch' : 'Pause') : 'Insgesamt'); setz('l-z', F.uhr(B.b ? Math.ceil(B.rest - .05) : q.echt)); setz('l-zo', B.b ? wort || 'Zone ' + B.b.z : ''); setz('l-p', B.b ? (wort ? 'nach Gefühl' : p ? p[0] + ' bis ' + p[1] + ' bpm' : F.ZONEN[B.b.z][2]) : '');
   const u = 2 * Math.PI * 91, a = B.b ? F.klemm(B.um / B.b.s, 0, 1) : 1, r = $('#l-r', fenster); r.setAttribute('stroke-dasharray', a > .002 ? a * u + ' 999' : '0 999');
   const zi = pj ? F.zoneVon(S, pj) : null; $$('.zonen i', fenster).forEach(e => { const n = +e.dataset.z; e.classList.toggle('an', !!B.b && n === B.b.z); e.classList.toggle('ist', zi === n); });
@@ -55,24 +109,36 @@ const ausdauerTakt = L => {
   let v = 0; $$('.ablauf i', fenster).forEach((e, i) => { if (!R[i]) return; e.style.setProperty('--p', F.klemm((q.pos - v) / R[i].s, 0, 1) * 100 + '%'); v += R[i].s; });
   const n = L.bl[B.i + 1]; setz('l-d', B.b ? (n ? 'Danach: ' + n.n + ', ' + (n.s < 60 ? n.s + ' s' : (n.s % 60 ? F.uhr(n.s) : n.s / 60) + ' min') : 'Letzter Abschnitt') : '');
   const m = $('#l-ab', fenster), z1 = an ? 'pause' : 'start'; if (m.dataset.i !== z1) { m.dataset.i = z1; m.innerHTML = ic(z1); m.setAttribute('aria-label', an ? 'Pause' : bereit ? 'Los geht es' : 'Weiter'); setz('l-abt', an ? 'Pause' : bereit ? 'Los' : 'Weiter'); setz('l-e', bereit ? 'Abbrechen' : 'Beenden'); }
-  const sn = [L.gps, F.puls.stand, L.sport, bereit].join(); if (sig !== sn) { sig = sn; $('#l-s', fenster).innerHTML = (F.eigenstaendig && navigator.geolocation && ['rad', 'laufen', 'gehen'].includes(L.sport) ? `<button type="button" class="wahl" data-a="gps" aria-pressed="${!!L.gps}">${ic('ort', 'k')}Strecke messen</button>` : '') + (L.sport !== 'schwimmen' ? F.puls.knopf() : '') + '<span class="chip" id="l-b" hidden></span>'; }
+  const sn = [L.gps, F.puls.stand, L.sport, bereit].join(); if (sig !== sn) { sig = sn; $('#l-s', fenster).innerHTML = (L.k !== 'warm' && F.eigenstaendig && navigator.geolocation && ['rad', 'laufen', 'gehen'].includes(L.sport) ? `<button type="button" class="wahl" data-a="gps" aria-pressed="${!!L.gps}">${ic('ort', 'k')}Strecke messen</button>` : '') + (L.sport !== 'schwimmen' && L.k !== 'warm' ? F.puls.knopf() : '') + (!bereit && L.sport !== 'schwimmen' ? `<button type="button" class="wahl" data-a="sperren">${ic('schloss', 'k')}Sperren</button>` : '') + '<span class="chip" id="l-b" hidden></span>'; }
   const la = L.hf ? F.pulslast(L.hf.z) : 0, lb = $('#l-b', fenster); if (lb) { lb.hidden = !la; if (la) setz('l-b', 'Belastung ' + z(la)); }
+  sprechen(L, B, q, rt); sperrTakt(L, B, q);
   if (an && L.letzter !== undefined && B.i !== L.letzter) brumm(B.b ? [160, 90, 160] : [240, 120, 240]); L.letzter = B.i;
 };
-F.akt.liveAb = () => { const L = A.S.live; wecken(); if (L.seit) { halten(L); bildschirm(false); } else { if (!L.start) L.start = F.jetzt(); L.seit = sek(); L.letzter = block(L, L.pos).i; bildschirm(true); if (L.gps) messen(L); } planen(); F.sichern(true); laufen(); ticken(); };
-F.akt.liveVor = () => { const L = A.S.live, lief = !!L.seit; if (!L.start) return; halten(L); const B = block(L, L.pos); if (B.b) L.pos = B.a + B.b.s; if (lief) L.seit = sek(); L.letzter = block(L, L.pos).i; planen(); F.sichern(true); ticken(); };
-F.akt.liveZurueck = () => { const L = A.S.live, lief = !!L.seit; if (!L.start) return; halten(L); const B = block(L, L.pos); let a = 0; for (let i = 0; i < Math.min(B.i, L.bl.length); i++) a += L.bl[i].s; L.pos = B.um > 4 || !B.i ? a : a - L.bl[B.i - 1].s; if (lief) L.seit = sek(); L.letzter = block(L, L.pos).i; planen(); F.sichern(true); ticken(); };
-F.akt.ton = el => { const S = A.S; S.einst.ton = !S.einst.ton; S.einst.z = F.jetzt(); F.sichern(); wecken(); el.setAttribute('aria-pressed', S.einst.ton); el.innerHTML = ic(S.einst.ton ? 'ton' : 'stumm'); planen(); F.meldung(S.einst.ton ? 'Signaltöne an' : 'Signaltöne aus'); };
+/* beim allerersten Mal sagen, dass es die Stimme gibt, und gleich „Stumm“ anbieten */
+const stimmeNeu = () => { const S = A.S; if (S.einst.gehoert || F.klang(S) !== 'stimme' || !F.stimmeDa()) return; S.einst.gehoert = 1; S.einst.z = F.jetzt(); F.meldung('Die Stimme sagt jeden Wechsel an', 'Stumm', () => { if (A.S === S) klang(S, 'stumm'); }, 9000); };
+F.akt.liveAb = () => { const L = A.S.live; wecken(); if (L.seit) { halten(L); bildschirm(false); } else { stimmeNeu(); if (!L.start) L.start = F.jetzt(); L.seit = sek(); L.letzter = block(L, L.pos).i; bildschirm(true); if (L.gps) messen(L); } planen(); F.sichern(true); laufen(); const i = block(L, L.pos).i; angesagt(L, i); F.sag(!L.seit ? 'Pause' : L.pos < 1 ? 'Los geht es. ' + ansage(L, i) : L.bl[i] ? 'Weiter. ' + L.bl[i].n : 'Weiter'); ticken(); };
+F.akt.liveVor = () => { const L = A.S.live, lief = !!L.seit; if (!L.start) return; halten(L); const B = block(L, L.pos); if (B.b) L.pos = B.a + B.b.s; if (lief) L.seit = sek(); L.letzter = block(L, L.pos).i; planen(); F.sichern(true); neuDran(L); ticken(); };
+F.akt.liveZurueck = () => { const L = A.S.live, lief = !!L.seit; if (!L.start) return; halten(L); const B = block(L, L.pos); let a = 0; for (let i = 0; i < Math.min(B.i, L.bl.length); i++) a += L.bl[i].s; L.pos = B.um > 4 || !B.i ? a : a - L.bl[B.i - 1].s; if (lief) L.seit = sek(); L.letzter = block(L, L.pos).i; planen(); F.sichern(true); neuDran(L); ticken(); };
+/* selbst weitergeblättert: gleich ansagen, was jetzt dran ist */
+const neuDran = L => { const i = block(L, L.pos).i; angesagt(L, i); if (L.seit) F.sag(ansage(L, i)); };
+F.akt.ton = () => { const S = A.S; klang(S, F.klang(S) === 'stumm' ? (S.einst.stimme === false ? 'toene' : 'stimme') : 'stumm'); };
+F.klangProbe = hilfe => { wecken(); ton(.05, LOS); const gut = F.klang(A.S) !== 'stimme' || F.sag('So klingt die Ansage. Noch 10 Sekunden.'); if (!gut) F.meldung('Dieses Gerät hat keine Stimme. Es kommen nur Töne.'); else if (hilfe) F.meldung('Nichts gehört? Schau, ob dein Handy auf lautlos steht.'); setTimeout(ruhig, 2500); };
+const klang = (S, k) => {
+  F.klangSetz(S, k); F.sichern(); wecken(); if (fenster) $$('[data-a=ton]', fenster).forEach(e => { e.setAttribute('aria-pressed', k !== 'stumm'); e.innerHTML = ic(k === 'stumm' ? 'stumm' : 'ton'); }); planen(); if (k === 'stimme') F.sag('Stimme an');
+  const q = k === 'toene' ? 'stimme' : 'toene'; F.meldung({ stimme: 'Stimme und Töne an', toene: 'Nur Töne', stumm: 'Stumm' }[k], q === 'stimme' ? 'Mit Stimme' : 'Nur Töne', () => { if (A.S === S) klang(S, q); });
+};
 
 /* ---------- Strecke über das Handy: gespeichert werden nur die Kilometer, nie der Ort ---------- */
 let geo = null, vor = null;
 const meter = (a, b) => { const g = Math.PI / 180, h = Math.sin((b.la - a.la) * g / 2) ** 2 + Math.cos(a.la * g) * Math.cos(b.la * g) * Math.sin((b.lo - a.lo) * g / 2) ** 2; return 12742000 * Math.asin(Math.min(1, Math.sqrt(h))); };
 const messenAus = () => { if (geo !== null) navigator.geolocation.clearWatch(geo); geo = null; vor = null; tempo = null; };
+/* jeden Lauf-Kilometer mit seiner Zeit ansagen, auf dem Rad alle fünf */
+const kmSagen = (L, SP) => { const lauf = SP === 'laufen', km = lauf && L.k === 'koppel' ? L.kml || 0 : L.km, je = SP === 'rad' ? 5 : 1, n = Math.floor(km / je) * je, k = 'kmS' + (lauf ? 'l' : ''), alt = L[k] || [0, lauf && L.k === 'koppel' ? null : 0], e = lage(L).echt; if (n <= alt[0]) return; const dt = alt[1] === null ? null : (e - alt[1]) / (n - alt[0]); L[k] = [n, e]; F.sag(n + ' Kilometer.' + (lauf && dt ? ' ' + F.dauerwort(dt) + '.' : '')); };
 const messen = L => {
   if (geo !== null) return; vor = null;
   geo = navigator.geolocation.watchPosition(p => {
     const S = A.S, L = S && S.live; if (!L || L.art !== 'ausdauer') { messenAus(); return; } const c = p.coords, n = { la: c.latitude, lo: c.longitude, t: p.timestamp / 1000 }; if (c.accuracy > 35) return; if (!L.seit) { vor = null; return; }
-    if (vor) { const d = meter(vor, n), dt = n.t - vor.t, SP = jetztSport(L, block(L, lage(L).pos)), max = { rad: 25, laufen: 9, gehen: 4 }[SP] || 9; if (dt <= 0) return; if (d < Math.max(3, c.accuracy * .4) && dt < 20) return; if (d / dt <= max) { if (SP === 'laufen' && L.k === 'koppel') L.kml = (L.kml || 0) + d / 1000; else L.km += d / 1000; const v = c.speed > 0 ? c.speed : d / dt; tempo = tempo ? tempo * .6 + v * .4 : v; if (d < 3 && dt >= 20) tempo = null; const B = block(L, lage(L).pos); if (L.test && B.b && B.b.n === 'Formtest') L.testkm = (L.testkm || 0) + d / 1000; } }
+    if (vor) { const d = meter(vor, n), dt = n.t - vor.t, SP = jetztSport(L, block(L, lage(L).pos)), max = { rad: 25, laufen: 9, gehen: 4 }[SP] || 9; if (dt <= 0) return; if (d < Math.max(3, c.accuracy * .4) && dt < 20) return; if (d / dt <= max) { if (SP === 'laufen' && L.k === 'koppel') L.kml = (L.kml || 0) + d / 1000; else L.km += d / 1000; const v = c.speed > 0 ? c.speed : d / dt; tempo = tempo ? tempo * .6 + v * .4 : v; if (d < 3 && dt >= 20) tempo = null; const B = block(L, lage(L).pos); if (L.test && B.b && B.b.n === 'Formtest') L.testkm = (L.testkm || 0) + d / 1000; } kmSagen(L, SP); }
     vor = n;
   }, e => { messenAus(); const L = A.S && A.S.live; if (L) L.gps = false; sig = ''; ticken(); F.meldung(e.code === 1 ? 'Der Standort ist hier nicht erlaubt.' : 'Gerade kein Standort. Trag die Kilometer danach ein.'); }, { enableHighAccuracy: true, maximumAge: 1000, timeout: 30000 });
 };
@@ -106,7 +172,7 @@ const uebHTML = (S, L) => {
   const x = L.ueb[L.i], U = F.UEB[S.profil.plan][x.k], q = String(x.tempo || '').split('-'), halt = x.tempo === 'halten', lg = F.kraftLog(S, x.k), l = lg[lg.length - 1], pe = { k: x.k, last: x.last, kg: x.mitKg };
   const hin = !x.mitKg ? '' : L.leichter ? 'Heute 10 bis 15 % leichter, schon eingestellt.' : F.zuSchwer(S, pe) ? 'Beim letzten Mal war die Reserve kleiner als geplant. Nimm heute etwas weniger.' : F.freigegeben(S, pe, F.letztesKg(S, pe) ?? 0) !== null ? 'Neues Gewicht, von deinem Trainer freigegeben.' : F.steigerungen(S).some(g => g.k === x.k) ? 'Zweimal leicht und schmerzfrei. Dein Trainer entscheidet über das nächste Gewicht.' : l && l.s.some(s => typeof s.kg === 'number') ? 'Letztes Mal ' + kgT(l.s.filter(s => typeof s.kg === 'number').pop().kg) + ' am ' + F.dkurz(l.d) : 'Plan: ' + x.last;
   return `${kraftOben(L, `Übung ${L.i + 1} von ${L.ueb.length}`)}
-<div class="buehne3 s-kraft"><canvas id="k-cv" role="img" aria-label="Bewegung: ${esc(U.n)}"></canvas><button type="button" class="pulschip" data-a="pulsBlatt" id="k-pu" hidden aria-label="Puls –">${ic('herz', 'k')}<b id="k-pw">–</b></button>${halt ? '<div class="halt" id="k-halt" hidden><b></b><span></span></div>' : ''}${L.i || L.warmListe.length ? `<button type="button" class="rund seite l" data-a="kBlaettern" data-x="-1" aria-label="${L.i ? 'Vorige Übung' : 'Zurück zum Aufwärmen'}">${ic('zurueck')}</button>` : ''}${L.i < L.ueb.length - 1 ? `<button type="button" class="rund seite r" data-a="kBlaettern" data-x="1" aria-label="Nächste Übung">${ic('weiter')}</button>` : ''}<button type="button" class="rund ecke" data-a="uebung" data-x="${x.k}" aria-label="Übung erklären">${ic('info')}</button></div>
+<div class="buehne3 s-kraft"><canvas id="k-cv" role="img" aria-label="Bewegung: ${esc(U.n)}"></canvas><button type="button" class="pulschip" data-a="pulsBlatt" id="k-pu" hidden aria-label="Puls –">${ic('herz', 'k')}<b id="k-pw">–</b></button>${halt ? '<div class="halt" id="k-halt" hidden><b></b><span></span></div>' : ''}${L.i || L.warmListe.length ? `<button type="button" class="rund seite l" data-a="kBlaettern" data-x="-1" aria-label="${L.i ? 'Vorige Übung' : 'Zurück zum Aufwärmen'}">${ic('zurueck')}</button>` : ''}${L.i < L.ueb.length - 1 ? `<button type="button" class="rund seite r" data-a="kBlaettern" data-x="1" aria-label="Nächste Übung">${ic('weiter')}</button>` : ''}<button type="button" class="rund ecke" data-a="uebung" data-x="${x.k}" aria-label="Übung erklären">${ic('info')}</button>${klangTaste('ecke2')}</div>
 <div class="reihe weit"><div class="waechst"><h2 style="font-size:23px">${esc(U.n)}</h2><p class="leise">${ziel(x)}, ${halt ? 'ruhig halten' : 'Reserve ' + esc(L.reserve === '5+' ? '5+' : String(L.reserve).replace(/[–-]/, ' bis '))}</p></div><span id="k-aus"></span></div>
 ${q.length === 4 ? `<div class="tempo" role="group" aria-label="Tempo ${esc(x.tempo)}">${q.map((t, i) => `<div data-n="${i}" class="${t === '0' ? 'null' : ''}"><b>${t === 'X' ? 'X' : t}</b><small>${esc(U.ph[i])}</small></div>`).join('')}</div>` : ''}
 ${x.mitKg ? `<div class="stapel eng"><div class="gewicht"><button type="button" data-a="kg" data-x="-1" aria-label="Weniger Gewicht">${ic('minus')}</button><label><input id="k-kg" type="text" inputmode="decimal" maxlength="6" value="${x.kg === null ? '' : z(x.kg, x.kg % 1 ? 1 : 0)}" placeholder="0" aria-label="Gewicht in Kilogramm${x.einheit ? ', ' + x.einheit : ''}"><em>kg${x.einheit === 'je Hantel' ? ' je Hantel' : ''}</em></label><button type="button" data-a="kg" data-x="1" aria-label="Mehr Gewicht">${ic('plus')}</button></div><p class="klein leise mitte">${esc(hin)}</p></div>` : ''}
@@ -139,12 +205,14 @@ const kraftZeigen = () => {
 F.akt.kBlaettern = (el, d) => { const L = A.S.live, n = L.i + +d; if (n >= L.ueb.length || (n < 0 && !L.warmListe.length)) return; if (n < 0) L.schritt = 'warm'; else L.i = n; F.sichern(true); kraftZeigen(); };
 const wischen = b => { let x = null, y = 0; b.addEventListener('pointerdown', e => { x = e.target.closest('button') ? null : e.clientX; y = e.clientY; }); b.addEventListener('pointerup', e => { if (x === null) return; const dx = e.clientX - x, dy = e.clientY - y; x = null; if (Math.abs(dx) > 46 && Math.abs(dx) > Math.abs(dy) * 1.5) F.akt.kBlaettern(null, dx < 0 ? 1 : -1); }); b.addEventListener('pointercancel', () => { x = null; }); };
 F.akt.warm = (el, i) => { const L = A.S.live; L.warm[i] = !L.warm[i]; el.classList.toggle('offen', !L.warm[i]); el.setAttribute('aria-pressed', !!L.warm[i]); F.sichern(true); };
-F.akt.kLos = () => { const L = A.S.live; wecken(); L.schritt = 'ueb'; F.sichern(true); kraftZeigen(); };
-F.akt.kWeiter = () => { const L = A.S.live, n = naechste(L); if (n === null) return; L.i = n; F.sichern(true); kraftZeigen(); };
+/* Übung ansagen: Name, Sätze, Gewicht */
+const uebSagen = L => { const x = L.ueb[L.i], U = F.UEB[A.S.profil.plan][x.k]; if (uFertig(x)) return; F.sag(U.n.replace(/\s*\(.*?\)/g, '') + '. ' + (x.s === 1 ? 'Ein Satz' : x.s + ' Sätze') + (x.tempo === 'halten' ? ', ' + x.w + ' halten' : ' mit ' + x.w) + (x.seite ? ' je Seite' : '') + (x.mitKg && x.kg ? ', ' + kgT(x.kg) : '') + '.'); };
+F.akt.kLos = () => { const L = A.S.live; wecken(); stimmeNeu(); L.schritt = 'ueb'; F.sichern(true); kraftZeigen(); uebSagen(L); };
+F.akt.kWeiter = () => { const L = A.S.live, n = naechste(L); if (n === null) return; L.i = n; F.sichern(true); kraftZeigen(); uebSagen(L); };
 const schritt = v => v >= 20 ? 2.5 : v >= 8 ? 1 : .5;
 F.akt.kg = (el, d) => { const x = A.S.live.ueb[A.S.live.i], v = x.kg ?? 0, s = schritt(d > 0 ? v : v - .01); x.kg = Math.max(0, Math.round((v + d * s) * 10) / 10); $('#k-kg', fenster).value = z(x.kg, x.kg % 1 ? 1 : 0); F.sichern(true); };
 const pauseAn = (L, s) => { if (!s) return; L.pause = { bis: F.jetzt() + s * 1000, s }; planen(); };
-F.akt.satzFertig = () => { const L = A.S.live, x = L.ueb[L.i]; wecken(); x.fertig.push({ ...(x.mitKg ? { kg: x.kg ?? 0 } : {}), w: x.w }); frage = x.mitKg && x.fertig.length >= x.s; if (naechste(L) !== null || !uFertig(x)) pauseAn(L, x.pause); F.sichern(true); unten(L); ticken(); };
+F.akt.satzFertig = () => { const L = A.S.live, x = L.ueb[L.i]; wecken(); x.fertig.push({ ...(x.mitKg ? { kg: x.kg ?? 0 } : {}), w: x.w }); frage = x.mitKg && x.fertig.length >= x.s; if (naechste(L) !== null || !uFertig(x)) pauseAn(L, x.pause); F.sichern(true); unten(L); F.stimmeWecken(); ticken(); };
 F.akt.rir = (el, r) => { const L = A.S.live, x = L.ueb[L.i], s = x.fertig[x.fertig.length - 1]; if (s) s.r = +r; frage = false; F.sichern(true); unten(L); };
 F.akt.pausePlus = () => { const L = A.S.live; if (!L.pause) return; L.pause.bis = Math.max(F.jetzt(), L.pause.bis) + 15000; L.pause.s += 15; planen(); F.sichern(true); pauseTakt(L); };
 F.akt.pauseWeg = () => { const L = A.S.live; L.pause = null; planen(); F.sichern(true); unten(L); };
@@ -158,16 +226,19 @@ F.akt.kZu = (el, i) => { const L = A.S.live; if (!F.oben('live')) F.zu(); if (+i
 const HALT = [['Bereit machen', 5], ['Halten', 20], ['Seite wechseln', 6], ['Halten', 20]];
 const folge = L => L.ueb[L.i].beid ? HALT.slice(0, 2) : HALT;
 const haltToene = L => { let t = (L.halt - F.jetzt()) / 1000; const H = folge(L); H.forEach(([, s], i) => { t += s; if (t > 0) ton(t, i === H.length - 1 ? FERTIG : i === 1 ? LOS : WECHSEL); }); };
-F.akt.halten = () => { const L = A.S.live; wecken(); if (L.halt) L.halt = null; else { L.halt = F.jetzt(); L.pause = null; } planen(); unten(L); ticken(); };
+F.akt.halten = () => { const L = A.S.live; wecken(); if (L.halt) { L.halt = null; F.schweig(); } else { L.halt = F.jetzt(); L.pause = null; haltI = -1; } planen(); unten(L); ticken(); };
+let haltI = -1, halt5 = 0;
 const haltTakt = L => {
   const h = $('#k-halt', fenster); if (!h) { L.halt = null; return; } if (!L.halt) { h.hidden = true; return; } const H = folge(L); let t = (F.jetzt() - L.halt) / 1000, i = 0; while (i < H.length && t >= H[i][1]) { t -= H[i][1]; i++; }
-  if (i >= H.length) { const x = L.ueb[L.i]; L.halt = null; h.hidden = true; x.fertig.push({ w: x.w }); brumm([240, 120, 240]); if (naechste(L) !== null || !uFertig(x)) pauseAn(L, x.pause); F.sichern(true); unten(L); return; }
+  if (i >= H.length) { const x = L.ueb[L.i]; F.sag('Geschafft'); L.halt = null; h.hidden = true; x.fertig.push({ w: x.w }); brumm([240, 120, 240]); if (naechste(L) !== null || !uFertig(x)) pauseAn(L, x.pause); F.sichern(true); unten(L); return; }
+  if (haltI !== i) { haltI = i; F.sag(H[i][0]); } else if (i % 2 && H[i][1] - t <= 5.4 && halt5 !== L.halt + i) { halt5 = L.halt + i; F.sag('Noch 5 Sekunden'); }
   h.hidden = false; h.className = 'halt' + (i % 2 ? ' an' : ''); h.children[0].textContent = Math.ceil(H[i][1] - t); h.children[1].textContent = H.length < 3 ? H[i][0] : i === 1 ? 'Seite 1 halten' : i === 3 ? 'Seite 2 halten' : H[i][0];
 };
 const pulsTakt = () => { const e = $('#k-pu', fenster), p = F.puls.jetzt(); if (!e) return; e.hidden = !p && !F.puls.an(); const t = String(p || '–'); if ($('#k-pw', fenster).textContent !== t) { setz('k-pw', t); e.setAttribute('aria-label', 'Puls ' + t); } };
 const kraftTakt = L => {
   pulsTakt(); if (L.schritt === 'warm') return; haltTakt(L); if (!L.pause) return;
-  if (L.pause.bis <= F.jetzt()) { const spaet = F.jetzt() - L.pause.bis > 20000; L.pause = null; F.sichern(true); if (!spaet) brumm([200, 100, 200]); unten(L); const b = $('.fuss2 .taste', fenster); if (b && !spaet) b.classList.add('bereit'); return; }
+  if (L.pause.bis <= F.jetzt()) { const spaet = F.jetzt() - L.pause.bis > 20000, x = L.ueb[L.i], nx = naechste(L); L.pause = null; F.sichern(true); if (!spaet) { brumm([200, 100, 200]); const w = uFertig(x) ? nx === null ? '' : 'Als Nächstes: ' + F.UEB[A.S.profil.plan][L.ueb[nx].k].n.replace(/\s*\(.*?\)/g, '') : 'Satz ' + (x.fertig.length + 1); setTimeout(() => F.sag(w), 700); } unten(L); const b = $('.fuss2 .taste', fenster); if (b && !spaet) b.classList.add('bereit'); return; }
+  if (L.pause.s >= 40 && L.pause.bis - F.jetzt() <= 10600 && L.pause.bis - F.jetzt() > 7000 && L.pause.sagte !== L.pause.bis) { L.pause.sagte = L.pause.bis; F.sag('Noch 10 Sekunden'); }
   pauseTakt(L);
 };
 const pauseTakt = L => { const p = fenster && $('#k-pause', fenster); if (!p || !L.pause) return; const r = (L.pause.bis - F.jetzt()) / 1000; p.style.setProperty('--p', F.klemm(1 - r / L.pause.s, 0, 1) * 100 + '%'); setz('k-pz', F.uhr(Math.max(0, Math.ceil(r)))); };
@@ -191,7 +262,7 @@ F.akt.starten = (el, d) => {
 F.akt.ersteCheck = (el, d) => { F.zu(); setTimeout(() => auf.checkin(d), 200); };
 F.akt.live = () => {
   const S = A.S, L = S && S.live; if (!L || F.oben('live')) return; wecken(); sig = '';
-  fenster = F.ebene(L.art === 'kraft' ? '' : ausdauerHTML(S, L), { name: 'live', klasse: 'live', beimZu: () => { fenster = null; if (figur) { figur.ende(); figur = null; } setTimeout(F.zeige, 0); } });
+  bildI = null; fenster = F.ebene(L.art === 'kraft' ? '' : L.k === 'warm' ? warmHTMLlive(S, L) : ausdauerHTML(S, L), { name: 'live', klasse: 'live', beimZu: () => { fenster = null; if (figur) { figur.ende(); figur = null; } setTimeout(F.zeige, 0); } });
   fenster.setAttribute('aria-label', L.n); if (L.art === 'kraft') { bildschirm(true); kraftZeigen(); } planen(); laufen(); ticken();
 };
 F.liveTicken = () => { if (!A.S || !A.S.live || !fenster || !fenster.isConnected) return; $$('[data-a=pulsBlatt].wahl', document).forEach(e => { const t = document.createElement('div'); t.innerHTML = F.puls.knopf(); if (t.firstChild) e.replaceWith(t.firstChild); }); ticken(); };
@@ -199,7 +270,7 @@ const laufen = () => { clearInterval(iv); iv = setInterval(ticken, 250); };
 let gesp = 0;
 const ticken = () => {
   const S = A.S, L = S && S.live; if (!L || A.nur) { clearInterval(iv); iv = 0; bildschirm(false); messenAus(); F.pille(); return; }
-  if (fenster && fenster.isConnected) L.art === 'kraft' ? kraftTakt(L) : ausdauerTakt(L); else F.pille();
+  if (fenster && fenster.isConnected) L.art === 'kraft' ? kraftTakt(L) : ausdauerTakt(L); else { if (L.art !== 'kraft') { const q = lage(L), B = block(L, q.pos); sprechen(L, B, q, ''); } F.pille(); } tonPruefen();
   if ((L.seit ? L.gps || L.hf : L.art === 'kraft' && L.hf) && sek() - gesp > 20) { gesp = sek(); F.sichern(true); }
 };
 /* kleine Leiste auf den anderen Seiten */
@@ -212,15 +283,16 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { ruh
 F.liveWieder = () => {
   const S = A.S, L = S && S.live; if (!L) return; if (!(L.art === 'kraft' ? Array.isArray(L.ueb) && L.ueb.length : Array.isArray(L.bl) && L.bl.length)) { S.live = null; return; }
   if (L.art === 'ausdauer' && L.seit && lage(L).pos > summe(L) + 5400) { L.echt = Math.max(L.echt, L.echt + Math.max(0, summe(L) - L.pos)); L.pos = summe(L); L.seit = null; F.sichern(true); }
+  if (L.k === 'warm' && L.d !== F.heute()) { S.live = null; F.sichern(true); return; }
   laufen(); ticken();
   if (L.d !== F.heute()) setTimeout(() => { if (A.S === S && S.live === L && !F.stapel.length) F.blatt(`${kopf('Offene Einheit')}<p>${esc(L.n)} vom ${F.dlang(L.d)} ist noch nicht eingetragen.</p><button type="button" class="taste" data-a="liveFertig">Jetzt eintragen</button><button type="button" class="taste gefahr" data-a="liveWeg">Verwerfen</button>`); }, 500);
 };
-F.akt.liveEnde = () => { const L = A.S.live, lief = !!L.seit; if (!L.start) { A.S.live = null; F.sichern(true); F.alleZu(); F.zeige(); ticken(); return; } halten(L); planen(); F.sichern(true); ticken(); const m = Math.round(L.echt / 60), b = L.min - m; F.blatt(`${kopf('Einheit beenden?')}<p>Du warst ${m ? F.dauer(m) : 'unter einer Minute'} unterwegs${b > 2 ? ', geplant sind ' + F.dauer(L.min) + '. Kürzer ist völlig in Ordnung' : ''}.</p><button type="button" class="taste" data-a="liveFertig">Beenden und eintragen</button><button type="button" class="taste zweit" data-a="${lief ? 'liveWeiter' : 'zu'}">Weiter trainieren</button><button type="button" class="textknopf" data-a="liveWeg" style="justify-self:center;color:var(--rot-t)">Verwerfen</button>`); };
+F.akt.liveEnde = () => { const L = A.S.live, lief = !!L.seit; if (L.k === 'warm' && L.start) return warmFertig(); if (!L.start) { A.S.live = null; F.sichern(true); F.alleZu(); F.zeige(); ticken(); return; } halten(L); planen(); F.sichern(true); ticken(); const m = Math.round(L.echt / 60), b = L.min - m; F.blatt(`${kopf('Einheit beenden?')}<p>Du warst ${m ? F.dauer(m) : 'unter einer Minute'} unterwegs${b > 2 ? ', geplant sind ' + F.dauer(L.min) + '. Kürzer ist völlig in Ordnung' : ''}.</p><button type="button" class="taste" data-a="liveFertig">Beenden und eintragen</button><button type="button" class="taste zweit" data-a="${lief ? 'liveWeiter' : 'zu'}">Weiter trainieren</button><button type="button" class="textknopf" data-a="liveWeg" style="justify-self:center;color:var(--rot-t)">Verwerfen</button>`); };
 F.akt.liveWeiter = () => { F.zu(); F.akt.liveAb(); };
 F.akt.kEnde = () => { const L = A.S.live, f = L.ueb.reduce((s, x) => s + (x.weg ? 0 : Math.max(0, x.s - x.fertig.length)), 0), g = L.ueb.reduce((s, x) => s + x.fertig.length, 0); if (F.stapel.length && !F.oben('live')) F.zu(true); if (!f) return F.akt.liveFertig(); const auf0 = L.ueb.filter(x => !uFertig(x)).map(x => F.UEB[A.S.profil.plan][x.k].n); F.blatt(`${kopf('Einheit beenden?')}<p>${g ? g + (g === 1 ? ' Satz ist' : ' Sätze sind') + ' geschafft, ' + f + (f === 1 ? ' ist' : ' sind') + ' noch offen. Weniger ist völlig in Ordnung.' : 'Du hast noch keinen Satz abgehakt.'}</p>${g && auf0.length ? `<p class="klein leise">Offen: ${esc(auf0.join(', '))}. Nichts davon musst du nachholen.</p>` : ''}<button type="button" class="taste" data-a="liveFertig">Beenden und eintragen</button><button type="button" class="taste zweit" data-a="zu">Weiter trainieren</button><button type="button" class="textknopf" data-a="liveWeg" style="justify-self:center;color:var(--rot-t)">Verwerfen</button>`); };
-F.akt.liveWeg = () => { const S = A.S, L = S.live; if (L.seit) halten(L); S.live = null; if (F.puls.an()) F.puls.trennen(); ruhig(); F.sichern(true); F.alleZu(); F.zeige(); ticken(); F.meldung('Einheit verworfen', 'Zurückholen', () => { S.live = L; F.sichern(true); F.zeige(); laufen(); ticken(); }); };
+F.akt.liveWeg = () => { const S = A.S, L = S.live; if (L.seit) halten(L); S.live = null; if (F.puls.an()) F.puls.trennen(); ruhig(); F.schweig(); F.sichern(true); F.alleZu(); F.zeige(); ticken(); F.meldung('Einheit verworfen', 'Zurückholen', () => { S.live = L; F.sichern(true); F.zeige(); laufen(); ticken(); }); };
 F.akt.liveFertig = () => {
-  const S = A.S, L = S.live; if (F.stapel.length && !F.oben('live')) F.zu(true); if (L.seit) halten(L); ruhig(); L.pause = null; L.halt = null; if (L.art === 'kraft' && !L.ende) L.ende = L.d === F.heute() ? F.jetzt() : L.start + L.min * 60000; F.sichern(true);
+  const S = A.S, L = S.live; if (L.k === 'warm') return warmFertig(); if (F.stapel.length && !F.oben('live')) F.zu(true); if (L.seit) halten(L); ruhig(); L.pause = null; L.halt = null; if (L.art === 'kraft' && !L.ende) L.ende = L.d === F.heute() ? F.jetzt() : L.start + L.min * 60000; F.sichern(true);
   const e = { id: F.id(), d: L.d, k: L.k, n: L.n, soll: L.min, ampel: L.ampel || undefined, start: L.start || F.jetzt(), quelle: 'live', schmerz: L.schmerz || 0 };
   const H = L.hf, hf = H && H.n > 30 ? { puls: Math.round(H.s / H.n), pmax: H.max, kurve: [...H.k, ...(H.b[2] ? [[H.b[0] / 2, Math.round(H.b[1] / H.b[2])]] : [])].slice(-240) } : null;
   if (L.art === 'kraft') Object.assign(e, hf || {}, { art: 'kraft', min: zeitKraft(L), kraft: L.ueb.filter(x => x.fertig.length || x.weg).map(x => ({ k: x.k, plan: x.plan, s: x.fertig })) });
@@ -232,6 +304,8 @@ auf.geschafft = e => {
   if (tv) zs.push(['Formtest', z(e.test, 1) + ' km', F.vz(e.test - tv.test, 1) + ' km zum letzten Test']); if (ev) zs.push(['Meter je Herzschlag', z(ef, 2), F.vz(F.prozent(ef, F.effizienz(ev))) + ' % zum letzten Mal']);
   F.blatt(`${kopf(weh ? 'Eingetragen' : 'Geschafft!')}<div class="geschafft">${F.figurbild(`bilder/${weh ? 'ge' : 'cheer'}_${v}.webp`)}${weh ? `<p class="hinweis rot" style="text-align:left">${ic('achtung')}<span>Schmerz ${e.schmerz} von 10. Mach heute besser nichts mehr und sag deinem Trainer Bescheid.</span></p>` : `<p>${esc(e.n)}, ${F.dauer(e.min)}</p>`}</div><div class="menge"><div><b>${F.dauer(e.min).replace(' min', '')}</b><small>${e.min < 60 ? 'Minuten' : 'Dauer'}</small></div><div><b>${e.rpe ?? '–'}</b><small>Anstrengung</small></div><div><b>${z(l)}</b><small>Belastung</small></div></div>${zs.length ? `<div class="karte liste">${zs.map(([a, b, c]) => `<div class="zeile"><span class="haupt"><b>${a}</b><small>${c}</small></span><b class="fett">${b}</b></div>`).join('')}</div>` : ''}<div class="karte stapel eng"><div class="reihe weit"><b class="fett">Diese Woche</b><span>${W.ist.n} von ${W.soll.n} Einheiten</span></div><div class="fort"><i class="verlauf" style="width:${W.soll.n ? Math.min(100, W.ist.n / W.soll.n * 100) : 0}%"></i></div></div><button type="button" class="taste" data-a="zu">Fertig</button>`);
 };
+/* beim ersten Tippen nach dem Öffnen Ton und Stimme wecken, falls eine Einheit läuft */
+document.addEventListener('pointerup', () => { if (A.S && A.S.live && !A.nur) { wecken(); F.stimmeWecken(); } }, { passive: true });
 /* nur für die Prüfungen */
 F.liveTest = { ticken, planen, toene: () => toene.length, fenster: () => fenster };
 })();

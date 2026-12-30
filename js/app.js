@@ -3,7 +3,7 @@
 'use strict';
 const F = globalThis.F, A = F.A, { $, $$ } = F.form, auf = F.auf;
 
-F.STAND = 'Probeversion 8 vom 30.12.2026';
+F.STAND = 'Probeversion 9 vom 30.12.2026';
 /* ---------- Gestaltung ---------- */
 F.thema = () => {
   const E = A.S ? A.S.einst : { farbe: 'rosa', modus: 'hell' }, r = document.documentElement; r.dataset.farbe = F.FARBEN[E.farbe] ? E.farbe : 'rosa'; r.dataset.modus = E.modus === 'dunkel' ? 'dunkel' : 'hell'; F.hintergrund(); F.umkleiden();
@@ -37,7 +37,7 @@ Object.assign(F.akt, {
 });
 
 /* ---------- Speichern und Abgleich ---------- */
-F.sichern = nur => { if (A.nur || !A.S || !A.pid) return; const ok = F.geraet.sichern(A.pid, A.S); if (!ok && !A.gewarnt) { A.gewarnt = true; if (F.geraet.fest()) F.meldung('Der Speicher ist voll. Bitte leg eine Sicherung an.'); } if (!nur) F.abgleichBald(); F.kalenderBald(); };
+F.sichern = nur => { if (A.nur || !A.S || !A.pid) return; const ok = F.geraet.sichern(A.pid, A.S); if (!ok && !A.gewarnt) { A.gewarnt = true; if (F.geraet.fest()) F.meldung('Der Speicher ist voll. Bitte leg eine Sicherung an.'); } if (!nur) F.abgleichBald(); F.kalenderBald(); F.erinBald(); };
 let az = 0, laeuft = false, nochmal = false, zuletzt = 0;
 F.abgleichBald = (ms = 4000) => { clearTimeout(az); az = setTimeout(() => F.abgleichJetzt(false), ms); };
 F.abgleichJetzt = async laut => {
@@ -83,7 +83,9 @@ F.start = alt => {
   let id = F.geraet.aktiv(); if (id && !F.geraet.profile().some(p => p.id === id)) id = null; if (!id) { const p = F.geraet.profile()[0]; id = p ? p.id : null; }
   A.pid = id; A.S = id ? F.geraet.laden(id) : null; if (id && !A.S) A.pid = null; if (A.S && A.S.demo && A.S.demo !== heute()) neuesBeispiel(); if (A.S && F.seiten[alt.tab]) A.tab = alt.tab;
   planen(); F.thema(); F.zeige(); document.documentElement.classList.add('bereit'); if (A.S && alt.form) try { zurueck(alt.form); } catch (e) {}
-  if (A.S) { F.liveWieder(); F.eigen.laden(A.pid).then(() => { if (F.eigen.liste(A.pid).length) F.neu(); }); F.abgleichBald(1200); F.garmin.anstossen(2500); }
+  if (A.S) { F.liveWieder(); F.eigen.laden(A.pid).then(() => { if (F.eigen.liste(A.pid).length) F.neu(); }); F.abgleichBald(1200); F.garmin.anstossen(2500); setTimeout(F.erinStart, 3500); }
+  /* aus einer Mitteilung geöffnet: ?auf=checkin, tagebuch oder spieltag */
+  try { const u = new URL(location.href), w = u.searchParams.get('auf'); if (w && F.eigenstaendig) { u.searchParams.delete('auf'); history.replaceState(history.state, '', u.pathname + u.search + u.hash); if (A.S) setTimeout(() => F.oeffne(w), 250); } } catch (e) {}
   dienst(); try { navigator.storage && navigator.storage.persist && F.eigenstaendig && navigator.storage.persist(); } catch (e) {}
 };
 const hot = globalThis.claude && globalThis.claude.hot; if (hot && hot.snapshot) try { hot.snapshot(merken); } catch (e) {}

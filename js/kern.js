@@ -46,7 +46,7 @@ F.FASSUNG = 1;
 F.leer = () => ({
   v: F.FASSUNG,
   profil: { name: '', jahr: null, groesse: null, gewicht: null, maxpuls: null, plan: 'bein', fall: 'A', lauf: true, laufAb: '', v: 2, start: F.montag(F.heute()), seit: '', ziel: '', zielD: '', zielS: 'sprint', basis: {}, tage: 6, z: 0 },
-  einst: { farbe: 'rosa', modus: 'hell', figur: '', ton: true, kacheln: ['rp', 'hfv', 'bb', 'schritte'], supp: [...F.SUPP], gew: [...F.GEW], gewab: {}, gewv: F.GEWV, z: 0 },
+  einst: { farbe: 'rosa', modus: 'hell', figur: '', ton: true, stimme: true, laut: false, erin: {}, kacheln: ['rp', 'hfv', 'bb', 'schritte'], supp: [...F.SUPP], gew: [...F.GEW], gewab: {}, gewv: F.GEWV, z: 0 },
   tage: {}, einheiten: {}, tausch: {}, tests: {}, kurven: {}, termine: {}, steig: {}, wochen: {}, komm: {}, zyklus: {}, live: null
 });
 const obj = o => o && typeof o === 'object' && !Array.isArray(o) ? o : {};
@@ -67,7 +67,7 @@ F.heil = roh => {
     r[k] = obj(S[k]); Object.keys(r[k]).forEach(i => { if (!r[k][i] || typeof r[k][i] !== 'object') delete r[k][i]; });
   });
   ['tage', 'kurven'].forEach(k => Object.keys(r[k]).forEach(d => { if (!F.gueltig(d)) delete r[k][d]; }));
-  if (!['', 'dunkel', 'blond'].includes(r.einst.figur)) r.einst.figur = '';
+  if (!['', 'dunkel', 'blond'].includes(r.einst.figur)) r.einst.figur = ''; r.einst.erin = obj(r.einst.erin);
   Object.keys(r.einheiten).forEach(i => { const e = r.einheiten[i]; if (!e.weg && !F.gueltig(e.d)) delete r.einheiten[i]; else e.id = i; });
   r.v = F.FASSUNG; r.live = S.live && typeof S.live === 'object' ? S.live : null;
   return r;

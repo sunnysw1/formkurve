@@ -342,6 +342,8 @@ body.ohne #seite{max-width:520px;min-height:100vh;min-height:100dvh;align-conten
 .bilder .bild i .ic{width:16px;height:16px}
 .code{font-size:clamp(17px,5.3vw,22px);font-weight:720;letter-spacing:.02em;user-select:all;-webkit-user-select:all;overflow-wrap:anywhere}
 #meldung{width:max-content}
+/* im Training oben, damit unten kein Knopf verdeckt ist */
+body:has(.ebene.live) #meldung{top:calc(12px + env(safe-area-inset-top,0px));bottom:auto;transform:translate(-50%,-16px)}body:has(.ebene.live) #meldung.da{transform:translate(-50%,0)}
 summary{cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}
 summary.textknopf::before{content:"";width:9px;height:9px;border-right:2.2px solid;border-bottom:2.2px solid;transform:rotate(-45deg);transition:transform .2s;margin-right:4px}
 details[open]>summary.textknopf::before{transform:rotate(45deg)}
@@ -435,4 +437,24 @@ img[data-roh]{opacity:0}
 .oder{color:var(--leise)}
 .gelb-t{color:var(--gelb-t)!important}
 .sparten .wahl{min-height:40px;padding:6px 12px;font-size:14px}
-@media(max-width:350px){.option{padding:10px 11px}.option b{font-size:14.5px}}
+@media(max-width:350px){.option{padding:10px 11px}.option b{font-size:14.5px}#seite .zeile{gap:9px}#seite .zeile>.taste.schmal{padding-left:12px;padding-right:12px;font-size:14.5px}}
+.reihe.weit>.textknopf{flex:none}
+/* Spieltag: Ablauf mit Uhrzeiten */
+.zeitplan{display:grid;margin:-2px 0 2px}
+.zeitpunkt{display:flex;align-items:flex-start;gap:12px;padding:8px 0;position:relative}
+.zeitpunkt>i{flex:none;width:14px;height:14px;border-radius:50%;margin-top:2px;background:var(--fest);border:3px solid color-mix(in srgb,var(--a) 45%,var(--fest));position:relative;z-index:1}
+.zeitpunkt:not(:last-child)::before{content:"";position:absolute;left:6px;top:20px;bottom:-10px;width:2px;background:var(--linie)}
+.zeitpunkt small{display:block;font-size:13px;font-weight:640;color:var(--leise);line-height:1.3}.zeitpunkt b{display:block;font-size:16.5px;font-weight:700;line-height:1.3}.zeitpunkt p{font-size:14.5px;line-height:1.4;color:var(--leise);margin-top:1px}
+.zeitpunkt.jetzt>i{background:var(--a);border-color:var(--a);box-shadow:0 0 0 5px color-mix(in srgb,var(--a) 20%,transparent)}.zeitpunkt.jetzt small{color:var(--at)}.zeitpunkt.vorbei>i{background:var(--linie);border-color:var(--linie)}.zeitpunkt.vorbei b{font-weight:600;color:var(--leise)}.zeitpunkt.vorbei p{display:none}
+.zeitpunkt .wahl{flex:none;align-self:center;padding:8px 14px 8px 11px}
+@media(max-width:350px){.zeitpunkt{gap:8px}.zeitpunkt b{font-size:15.5px}.zeitpunkt .wahl{padding:8px 11px 8px 8px;gap:5px;font-size:14px}}
+/* Geführtes Aufwärmen */
+.warmbild{height:min(42vh,370px)}.warmbild #w-b{position:absolute;inset:0;display:grid;place-items:center}.warmbild #w-b img{height:88%;width:auto;max-width:90%;object-fit:contain}
+.uhr.klein{position:absolute;left:12px;top:12px;width:92px;margin:0;border-radius:50%;background:rgba(255,255,255,.72);color:#2B2330}.uhr.klein .mitte2{padding:0}.uhr.klein .gross{font-size:25px;letter-spacing:-.02em;line-height:1}
+.ballbild{display:grid;place-items:center;width:150px;height:150px;border-radius:50%;background:rgba(255,255,255,.55);color:#2B2330}.ballbild .ic{width:78px;height:78px;stroke-width:1.3}
+.buehne3 .ecke2{position:absolute;right:12px;top:12px;margin:0;background:rgba(255,255,255,.58);border:0;color:#2B2330}
+/* Gesperrter Bildschirm für die Tasche: auch Meldungen lassen sich dann nicht antippen */
+body:has(.sperre) #meldung{visibility:hidden;pointer-events:none;transition:none}
+.sperre{position:fixed;inset:0;z-index:6;background:#0D0A0E;color:#F6EFF3;display:grid;align-content:center;justify-items:center;gap:6px;touch-action:none;-webkit-user-select:none;user-select:none}
+.sperre p{font-size:20px;font-weight:620;color:#CFC4CB}.sperre b{font-size:min(24vw,104px);font-weight:760;letter-spacing:-.04em;line-height:1}
+.sperre button{position:relative;overflow:hidden;margin-top:56px;min-height:56px;padding:0 28px;border-radius:99px;border:1.5px solid rgba(255,255,255,.4);color:#F6EFF3;font-weight:660;font-size:16px;touch-action:none}.sperre button::before{content:"";position:absolute;inset:0;background:rgba(255,255,255,.26);transform:scaleX(0);transform-origin:left}.sperre button.haelt::before{transform:scaleX(1);transition:transform .9s linear}
