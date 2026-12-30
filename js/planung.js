@@ -8,14 +8,14 @@ const karten = (a, L, w) => `<div class="planwahl">${L.map(([k, n, t]) => `<butt
 F.planinfo = S => {
   const zi = F.ziel(S), w = F.planwoche(S, F.heute()), n = F.wochenzahl(S), R = zi === 'triathlon' && S.profil.zielD ? F.abstand(F.heute(), S.profil.zielD) : null;
   if (w < 1) return { kurz: 'Start am ' + F.dkurz(S.profil.start), lang: 'Start am ' + F.dlang(S.profil.start) };
-  if (zi === 'feld') return w > 8 ? { kurz: '', lang: 'Vorbereitung abgeschlossen' } : { kurz: 'Woche ' + w + ' von 8', lang: 'Phase ' + F.phase(w).n + ', Woche ' + w + ' von 8' };
+  if (zi === 'feld') { const t = 'Woche ' + w + (w > 8 ? '' : ' von 8'); return { kurz: t, lang: F.wi(S, w).n + ', ' + t }; }
   const wi = F.wi(S, w), noch = R === null || R < 0 ? '' : !R ? 'heute ist dein Rennen' : R < 14 ? 'noch ' + R + (R === 1 ? ' Tag' : ' Tage') : 'noch ' + Math.round(R / 7) + ' Wochen'; return { kurz: noch ? noch[0].toUpperCase() + noch.slice(1) : 'Woche ' + w, lang: wi.n + ', Woche ' + w + (noch ? ', ' + noch : '') };
 };
-F.zielText = S => { const zi = F.ziel(S), P = S.profil; return zi === 'triathlon' ? F.distanz(S).n + (P.zielD ? ' am ' + F.dtag(P.zielD) : ', noch ohne Termin') : zi === 'laufen' ? (P.lauf ? 'Geh-Läufe, Stufe für Stufe' : 'Erst Rennrad, Kraft und Gehen') : '8 Wochen bis zum Feld'; };
+F.zielText = S => { const zi = F.ziel(S), P = S.profil; return zi === 'triathlon' ? F.distanz(S).n + (P.zielD ? ' am ' + F.dtag(P.zielD) : ', noch ohne Termin') : zi === 'laufen' ? (F.laeuft(S) ? 'Erst regelmäßig, dann schneller' : 'Laufen ist gerade ausgeschaltet') : 'In 8 Wochen bereit, dann durch die Saison'; };
 /* Solange noch kein Ziel gewählt ist, bietet der Plan es einmal an */
 F.zielkarte = S => {
   if (!S.profil.ziel) return A.nur ? '' : `<section class="karte stapel"><h2 style="margin:0">Worauf trainierst du?</h2><p class="klein leise" style="margin-top:-6px">Wähle ein Ziel, dann baut die App deinen Plan darauf auf und steigert ihn Woche für Woche.</p><button type="button" class="taste schmal" data-a="ziel" style="justify-self:start">Ziel wählen</button></section>`;
-  if (F.ziel(S) === 'feld') return ''; const r = `<span class="rund flach">${ic('trophaee', 'k')}</span><span class="haupt"><b>${F.ZIELE[F.ziel(S)][0]}</b><small>${F.zielText(S)}</small></span>`; return `<section class="karte" style="padding:6px 16px">${A.nur ? `<div class="zeile">${r}</div>` : `<button type="button" class="zeile" data-a="ziel">${r}${ic('stift', 'k leise')}</button>`}</section>`;
+  const r = `<span class="rund flach">${ic('trophaee', 'k')}</span><span class="haupt"><b>${F.ZIELE[F.ziel(S)][0]}</b><small>${F.zielText(S)}</small></span>`; return `<section class="karte" style="padding:6px 16px">${A.nur ? `<div class="zeile">${r}</div>` : `<button type="button" class="zeile" data-a="ziel">${r}${ic('stift', 'k leise')}</button>`}</section>`;
 };
 
 /* ---------- Ziel wählen ---------- */
@@ -26,7 +26,7 @@ F.zielFelder = Z => {
   const D = F.DISTANZ[Z.zielS], tri = Z.ziel === 'triathlon', b = Z.basis || {};
   return `${karten('zielArt', F.zieleFuer(Z.plan).map(k => [k, ...F.ZIELE[k]]), Z.ziel)}
 ${tri ? `<div class="karte stapel"><h2>Dein Rennen</h2><div class="stapel eng"><div class="gleich" role="group" aria-label="Strecke">${Object.entries(F.DISTANZ).map(([k, d]) => `<button type="button" class="wahl" data-a="zielStrecke" data-x="${k}" aria-pressed="${Z.zielS === k}">${d.n}</button>`).join('')}</div><p class="klein leise">${F.distanzText(D)}</p></div><label class="feld"><span>Renntag</span><input type="date" id="z-d" value="${esc(Z.zielD || '')}" min="${F.plus(F.heute(), 1)}"><span class="klein leise" style="font-weight:440">Leer lassen, wenn er noch nicht feststeht. Mit Datum rechnet die App vom Rennen zurück.</span></label></div>` : ''}
-${Z.ziel === 'triathlon' || Z.ziel === 'laufen' ? `<div class="karte stapel"><h2>Was schaffst du jetzt locker?</h2><div class="zwei-felder">${feld('z-rad', 'Längste Radfahrt', b.rad ?? '', { e: 'min', max: 3, ph: '60' })}${tri ? feld('z-lauf', 'Längster Lauf', b.lauf ?? '', { e: 'min', max: 3, ph: '30' }) + feld('z-schwimm', 'Schwimmen', b.schwimm ?? '', { e: 'min', max: 3, ph: '30' }) : ''}</div><p class="klein leise">Der Plan startet hier. Leer heißt: Er nimmt die graue Zahl.</p></div>
+${Z.ziel ? `<div class="karte stapel"><h2>Was schaffst du jetzt locker?</h2><div class="zwei-felder">${feld('z-rad', 'Längste Radfahrt', b.rad ?? '', { e: 'min', max: 3, ph: '60' })}${feld('z-lauf', 'Längster Lauf', b.lauf ?? '', { e: 'min', max: 3, ph: Z.plan === 'bein' ? '20' : '30' })}${feld('z-schwimm', 'Schwimmen', b.schwimm ?? '', { e: 'min', max: 3, ph: '30' })}</div><p class="klein leise">Der Plan startet hier. Leer heißt: Er nimmt die graue Zahl.</p></div>
 <div class="karte stapel eng"><h2 style="margin-bottom:6px">Einheiten pro Woche</h2><div class="gleich" role="group" aria-label="Einheiten pro Woche">${einheiten.map(([n, t]) => `<button type="button" class="wahl" data-a="zielTage" data-x="${n}" aria-pressed="${Z.tage === n}">${t}</button>`).join('')}</div><p class="klein leise">Hockey kommt dazu und zählt mit. Trag es unter „Feste Termine“ ein, dann plant die App darum herum.</p></div>` : ''}`;
 };
 /* liest die Felder in Z zurück; false, wenn etwas nicht stimmt */
@@ -35,7 +35,7 @@ F.zielLesen = (r, Z, pruefen) => {
   [['rad', 20, 300, 'Die Radfahrt'], ['lauf', 5, 120, 'Der Lauf'], ['schwimm', 10, 120, 'Das Schwimmen']].forEach(([k, u, o, n]) => { if (!$('#z-' + k, r)) return; const v = pruefen ? zahlfeld(r, 'z-' + k, u, o, n) : F.zahl($('#z-' + k, r).value); if (Number.isNaN(v)) gut = false; else if (v === null || v === undefined) delete b[k]; else b[k] = v; });
   if (gut && pruefen && Z.zielD && Z.zielD <= F.heute()) { F.meldung('Der Renntag liegt in der Vergangenheit'); return false; } return gut;
 };
-const zielSeite = () => F.ebene(`${oben('Dein Ziel')}${F.zielFelder(Z)}<p class="klein leise mitte">Deine Einträge bleiben erhalten. Was schon war, ändert sich nicht.</p>${F.ziel(A.S) !== 'feld' && F.planwoche(A.S, F.heute()) > 1 ? '<button type="button" class="textknopf" data-a="zielNeu" style="justify-self:center">Plan neu beginnen</button>' : ''}<div class="fuss2"><button type="button" class="taste" data-a="zielFertig">${A.S.profil.ziel ? 'Plan anpassen' : 'Plan erstellen'}</button></div>`, { name: 'ziel', wieder: () => zielSeite() });
+const zielSeite = () => F.ebene(`${oben('Dein Ziel')}${F.zielFelder(Z)}<p class="klein leise mitte">Deine Einträge bleiben erhalten. Was schon war, ändert sich nicht.</p>${F.planwoche(A.S, F.heute()) > 1 ? '<button type="button" class="textknopf" data-a="zielNeu" style="justify-self:center">Plan neu beginnen</button>' : ''}<div class="fuss2"><button type="button" class="taste" data-a="zielFertig">${A.S.profil.ziel ? 'Plan anpassen' : 'Plan erstellen'}</button></div>`, { name: 'ziel', wieder: () => zielSeite() });
 F.akt.ziel = () => { const P = A.S.profil; Z = { plan: P.plan, ziel: P.ziel || F.zieleFuer(P.plan)[0], zielD: P.zielD && P.zielD > F.heute() ? P.zielD : '', zielS: P.zielS || 'sprint', basis: { ...P.basis }, tage: P.tage || 6 }; zielSeite(); };
 const woher = el => { const l = F.oben(); return { r: l.b, neu: l.o.name === 'neu' }; };
 const aendern = (el, o) => { const { r, neu } = woher(el), X = neu ? F.neuZiel() : Z; F.zielLesen(r, X); Object.assign(X, o); if (neu) F.neuZeigen(); else F.neu(); };
@@ -45,9 +45,9 @@ F.zielSetzen = (S, X) => {
   const P = S.profil, heute = F.heute(), mo = F.montag(heute), t = F.jetzt(), vorher = F.ziel(S), alt = Array.from({ length: 7 }, (_, i) => F.roh(S, F.plus(mo, i))), basis0 = { ...P.basis }; Object.assign(P, { ziel: X.ziel, zielD: X.ziel === 'triathlon' ? X.zielD || '' : '', zielS: X.zielS, basis: X.basis || {}, tage: X.tage, z: t });
   if (F.ziel(S) !== vorher) {
     P.start = mo; P.basisD = ''; S.wochen = {}; Object.keys(S.tausch).forEach(d => { if (d >= heute && !S.tausch[d].weg) S.tausch[d] = { weg: 1, z: t }; }); const i = F.wt(heute);
-    if (F.ziel(S) !== 'feld' && i) S.wochen[mo] = { p: alt.map((r, j) => j < i && r ? [r.k, r.m, r.x] : ['ruhe', 0, {}]), lv: 0, k: '', sig: '', z: t };
+    if (i) S.wochen[mo] = { p: alt.map((r, j) => j < i && r ? [r.k, r.m, r.x] : ['ruhe', 0, {}]), lv: 0, k: '', sig: '', z: t };
   }
-  else if (F.ziel(S) !== 'feld' && JSON.stringify(basis0) !== JSON.stringify(P.basis)) P.basisD = mo;
+  else if (JSON.stringify(basis0) !== JSON.stringify(P.basis)) P.basisD = mo;
   F.planMerken(S);
 };
 /* Plan ab dieser Woche von vorn, zum Beispiel nach einer langen Pause */
@@ -60,7 +60,7 @@ const wann = t => t.wt && t.wt.length ? (t.wt.length === 7 ? 'Jeden Tag' : 'Jede
 const terminZeile = (id, t) => { const T = F.TERMINE[t.art]; return `<button type="button" class="zeile" data-a="terminForm" data-x="${esc(id)}"><span class="rund flach">${ic(T.a === 'hockey' ? 'hockey' : T.zu ? 'ruhe' : 'sonst', 'k')}</span><span class="haupt"><b>${esc(t.n || T.n)}</b><small>${wann(t)}${t.uhr ? ', ' + esc(t.uhr) + ' Uhr' : ''}${T.zu ? '' : ', ' + F.dauer(t.min)}</small></span>${ic('weiter', 'k leise')}</button>`; };
 F.akt.termine = () => {
   const L = Object.entries(A.S.termine || {}).filter(([, t]) => !t.weg && F.TERMINE[t.art] && !(t.d && !(t.wt || []).length && t.d < F.heute())).sort((a, b) => (a[1].wt || [9])[0] - (b[1].wt || [9])[0] || ((a[1].d || '') < (b[1].d || '') ? -1 : 1));
-  F.ebene(`${oben('Feste Termine')}<p class="leise" style="padding:0 4px">Hockey, Spiele und Schulsport zählen mit. ${F.ziel(A.S) === 'feld' ? 'Mit einem eigenen Ziel plant die App auch darum herum.' : 'Die App plant darum herum: vor einem Spiel nur leicht, am Spieltag nichts.'}</p>${L.length ? `<section class="karte"><div class="liste">${L.map(([id, t]) => terminZeile(id, t)).join('')}</div></section>` : `<section class="karte leerbild">${ic('hockey')}<h2>Noch kein Termin</h2><p class="klein leise">Trag zum Beispiel dein Hockeytraining ein, dann steht es an diesen Tagen im Plan.</p></section>`}<button type="button" class="taste" data-a="terminForm">${ic('plus', 'k')}Termin eintragen</button>`, { name: 'termine', wieder: () => F.akt.termine() });
+  F.ebene(`${oben('Feste Termine')}<p class="leise" style="padding:0 4px">Hockey, Spiele und Schulsport zählen mit. Die App plant darum herum und schlägt vor einem Spiel nur Leichtes vor.</p>${L.length ? `<section class="karte"><div class="liste">${L.map(([id, t]) => terminZeile(id, t)).join('')}</div></section>` : `<section class="karte leerbild">${ic('hockey')}<h2>Noch kein Termin</h2><p class="klein leise">Trag zum Beispiel dein Hockeytraining ein, dann steht es an diesen Tagen im Plan.</p></section>`}<button type="button" class="taste" data-a="terminForm">${ic('plus', 'k')}Termin eintragen</button>`, { name: 'termine', wieder: () => F.akt.termine() });
 };
 /* Belastung: drei Stufen zum Antippen, dazu der genaue Regler */
 F.STUFE = [['leicht', 'Leicht', 3], ['mittel', 'Mittel', 5], ['hart', 'Hart', 8]];
@@ -89,7 +89,7 @@ F.akt.terminFertig = (el, id) => {
   const r = el.closest('.blatt'), art = gew(r, 'tart'), T = F.TERMINE[art]; if (!T) { F.meldung('Wähl aus, was es ist'); return; } const einmal = gew(r, 'oft') === 'einmal', wt = gew(r, 'twt').map(Number).sort(), d = $('#t-tag', r).value, m = T.zu ? 0 : zahlfeld(r, 't-min', 5, 600, 'Die Dauer'), n = $('#t-n', r).value.trim(), uhr = $('#t-uhr', r).value;
   if (!einmal && !wt.length) { F.meldung('Wähl mindestens einen Wochentag'); return; } if (einmal && !F.gueltig(d)) { F.meldung('Bitte wähl einen Tag'); return; } if (Number.isNaN(m)) return;
   const S = A.S, t = { art, min: m || T.min, rpe: T.zu ? 0 : reg(r, 't-rpe') || T.rpe, z: F.jetzt() }; if (art === 'eigen' && n) t.n = n; if (uhr) t.uhr = uhr; if (einmal) t.d = d; else { t.wt = wt; t.von = id && S.termine[id] && S.termine[id].von || F.heute(); if (id && S.termine[id] && S.termine[id].ohne) t.ohne = S.termine[id].ohne; }
-  S.termine[id || F.id()] = t; F.planMerken(S); F.sichern(); F.zu(); F.neu(); F.meldung(F.ziel(S) === 'feld' ? 'Termin gespeichert' : 'Gespeichert, dein Plan ist angepasst');
+  S.termine[id || F.id()] = t; F.planMerken(S); F.sichern(); F.zu(); F.neu(); F.meldung('Gespeichert, dein Plan ist angepasst');
 };
 F.akt.terminWeg = (el, id) => { const S = A.S, t = S.termine[id]; S.termine[id] = { weg: 1, z: F.jetzt() }; F.planMerken(S); F.sichern(); F.zu(); F.neu(); F.meldung('Termin gelöscht', 'Zurückholen', () => { S.termine[id] = { ...t, z: F.jetzt() }; F.planMerken(S); F.sichern(); F.neu(); }); };
 /* ein einzelner Tag eines Wochentermins fällt aus */

@@ -5,9 +5,9 @@ const F = globalThis.F;
 F.beispiel = (plan, einst, ziel) => {
   let q = plan === 'bein' ? 90210 : 41233; const zuf = () => { q = q + 0x6D2B79F5 | 0; let t = Math.imul(q ^ q >>> 15, 1 | q); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }, norm = () => (zuf() + zuf() + zuf() + zuf() - 2) * 1.73, um = (m, s, a, b) => Math.round(F.klemm(m + norm() * s, a, b)), nimm = a => a[Math.floor(zuf() * a.length)];
   const S = F.leer(), heute = F.heute(), mo = F.montag(heute), bein = plan === 'bein', T = 100; S.demo = heute;
-  Object.assign(S.profil, { name: 'Kim', jahr: new Date(F.jetzt()).getFullYear() - 17, groesse: 170, gewicht: 60, plan, lauf: false, start: F.plus(mo, -14), z: 1 });
+  Object.assign(S.profil, { name: 'Kim', jahr: new Date(F.jetzt()).getFullYear() - 17, groesse: 170, gewicht: 60, plan, start: F.plus(mo, -14), z: 1 });
   /* ohne Angabe zeigt das Beispiel den Plan nach Ziel, mit Hockey und Zyklus */
-  Object.assign(S.profil, { ziel: ziel || (bein ? 'laufen' : 'triathlon'), basis: bein ? { rad: 75 } : { rad: 70, lauf: 30, schwimm: 35 } }); if (S.profil.ziel === 'triathlon') S.profil.zielD = F.plus(mo, 19 * 7 + 5);
+  Object.assign(S.profil, { ziel: ziel || (bein ? 'laufen' : 'triathlon'), basis: bein ? { rad: 75, lauf: 25 } : { rad: 70, lauf: 30, schwimm: 35 } }); if (S.profil.ziel === 'triathlon') S.profil.zielD = F.plus(mo, 19 * 7 + 5);
   if (!ziel) { if (!bein) S.termine = { hockey: { art: 'hockey', wt: [1, 3], min: 90, rpe: 6, uhr: '18:00', von: F.plus(mo, -14), z: 1 } }; S.zyklus = { an: 1, voraus: true, z: 1 }; }
   Object.assign(S.einst, { farbe: bein ? 'rosa' : 'blau' }, einst || {}, { z: 1 });
   const ts = (d, h, m = 0) => { const x = F.datum(d); x.setHours(h, m, 0, 0); return x.getTime(); };

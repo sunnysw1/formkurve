@@ -412,7 +412,7 @@ F.KRAFT = {
      "tut": "40 s",
      "pause": 60,
      "tipp": "Füße fest, Becken und Rippen bleiben ruhig.",
-     "vorsicht": "Ohne Standfreigabe sitzend oder kniend.",
+     "vorsicht": "Geht auch sitzend oder kniend.",
      "kg": true,
      "einheit": "",
      "bein": false
@@ -539,11 +539,6 @@ F.KRAFT = {
    "Flache Füße, Fersen fest am Boden, kein Druck auf den Vorfuß.",
    "Leiste: nur so tief, wie es sich gut anfühlt.",
    "Schmerz höchstens 2 von 10, und am nächsten Tag nicht stärker."
-  ],
-  "ohne": [
-   "Sprünge",
-   "Wadenheben und Zehenstand",
-   "Beinstrecker, Brustpresse, Latzug, Reverse Butterfly"
   ]
  },
  "schulter": {
@@ -1060,11 +1055,6 @@ F.KRAFT = {
    "Beim Ziehen, Drehen und Stützen das Schulterblatt stabil halten.",
    "Nichts ruckartig bis ganz über den Kopf.",
    "Druck auf dem rechten Unterarm: Satz beenden, Seite wechseln."
-  ],
-  "ohne": [
-   "Trap-Bar-Heben",
-   "Landmine-Rotation und stehende Kabelzug-Rotation",
-   "Reaktionsübungen am Freitag vor einem Spiel"
   ]
  }
 };
@@ -1324,7 +1314,7 @@ F.UEB = {
    "achte": "Becken und Rippen bleiben ruhig.",
    "fehler": "Sich zum Seilzug drehen lassen.",
    "tipp": "Füße fest, Becken und Rippen bleiben ruhig.",
-   "vorsicht": "Ohne Standfreigabe sitzend oder kniend.",
+   "vorsicht": "Geht auch sitzend oder kniend.",
    "mus": "abs-obl",
    "ph": [
     "Drücken",
@@ -2156,4 +2146,18 @@ F.UEB = {
 };
 F.BILD = {"abd": {"w": 528, "h": 624, "c": 8, "n": 23, "k": 23}, "bound": {"w": 536, "h": 616, "c": 7, "n": 43, "k": 43}, "boxsquat": {"w": 528, "h": 624, "c": 8, "n": 31, "k": 31}, "bridge": {"w": 680, "h": 480, "c": 5, "n": 23, "k": 23}, "bug": {"w": 680, "h": 480, "c": 5, "n": 45, "k": 23}, "chop": {"w": 528, "h": 624, "c": 8, "n": 35, "k": 35}, "clam": {"w": 680, "h": 480, "c": 5, "n": 19, "k": 19}, "cop": {"w": 680, "h": 480, "c": 5, "n": 23, "k": 23}, "crunch": {"w": 680, "h": 480, "c": 5, "n": 25, "k": 25}, "crunch_box": {"w": 680, "h": 480, "c": 5, "n": 25, "k": 25}, "crunch_g": {"w": 680, "h": 480, "c": 5, "n": 25, "k": 25}, "curl": {"w": 528, "h": 624, "c": 8, "n": 27, "k": 27}, "dips": {"w": 680, "h": 480, "c": 5, "n": 23, "k": 23}, "goblet": {"w": 528, "h": 624, "c": 8, "n": 31, "k": 31}, "hinge": {"w": 528, "h": 624, "c": 8, "n": 31, "k": 31}, "lunge": {"w": 528, "h": 624, "c": 8, "n": 35, "k": 35}, "n90": {"w": 632, "h": 528, "c": 5, "n": 6, "k": 6}, "open": {"w": 680, "h": 480, "c": 5, "n": 35, "k": 35}, "pallof": {"w": 528, "h": 624, "c": 8, "n": 19, "k": 19}, "pillow": {"w": 680, "h": 480, "c": 5, "n": 11, "k": 11}, "press": {"w": 680, "h": 480, "c": 5, "n": 27, "k": 27}, "rdl": {"w": 528, "h": 624, "c": 8, "n": 31, "k": 31}, "revcrunch": {"w": 680, "h": 480, "c": 5, "n": 31, "k": 31}, "row1": {"w": 536, "h": 616, "c": 7, "n": 27, "k": 27}, "row2": {"w": 536, "h": 616, "c": 7, "n": 27, "k": 27}, "slrdl": {"w": 528, "h": 624, "c": 8, "n": 31, "k": 31}, "snap": {"w": 528, "h": 624, "c": 6, "n": 6, "k": 6}, "split": {"w": 528, "h": 624, "c": 8, "n": 31, "k": 31}, "stop": {"w": 528, "h": 624, "c": 8, "n": 27, "k": 27}, "thrust": {"w": 688, "h": 488, "c": 5, "n": 27, "k": 27}, "twist": {"w": 624, "h": 536, "c": 5, "n": 6, "k": 6}, "wall": {"w": 680, "h": 480, "c": 5, "n": 23, "k": 23}};
 F.SCHLEIFE = {"lauf": {"w": 368, "h": 616, "c": 5, "n": 20, "s": 0.74}, "geh": {"w": 368, "h": 616, "c": 6, "n": 9, "s": 1.12}, "schwimm": {"w": 912, "h": 344, "c": 3, "n": 12, "s": 2.5}, "rad": {"w": 568, "h": 584, "c": 5, "n": 10, "s": 1.0}};
+/* Athletik ohne Geräte: für beide Pläne dieselben Übungen. Sauber landen ist der Kern, danach Beine und Rumpf. */
+['snap', 'bound', 'stop'].forEach(k => { F.UEB.bein[k] = { ...F.UEB.schulter[k], vorsicht: k === 'snap' ? 'Volle Bewegungsweite, weich in die Knie.' : '' }; });
+{
+  const L = (k, s, w, pause, tipp, o = {}) => ({ k, s, w, seite: false, ges: false, last: 'ohne Last', zus: '', tempo: '', tut: '', pause, tipp, vorsicht: '', kg: false, einheit: '', bein: true, ...o });
+  for (const p of ['bein', 'schulter']) F.KRAFT[p].athletik = {
+    min: '25–30', reserve: '5+',
+    warm: { min: 5, schritte: [{ n: '2 Min.', t: 'locker laufen oder Seil springen', h: '', k: '' }, { n: '5×', t: '90/90-Hüftwechsel', h: 'je Seite', k: 'n90' }, { n: '6×', t: 'Hüftbeugen', h: '', k: 'hinge' }, { n: '5×', t: 'leichte Box Squats', h: 'ein Stuhl genügt', k: 'boxsquat' }], immer: '' },
+    ueb: [
+      L('snap', 3, '3', 45, 'Schnell in die Hockeyhaltung, dann 2 s ruhig halten.'), L('stop', 2, '4', 45, 'Ein schneller Schritt zur Seite, sofort stoppen.', { seite: true }), L('bound', 2, '4', 60, 'Leise landen, 2 s stehen, dann weiter.', { seite: true }),
+      L('boxsquat', 2, '20', 45, 'Ein Stuhl oder eine Bank genügt.', { tempo: '1-0-1-0' }), L('bridge', 2, '20', 45, 'Füße flach, oben kurz anspannen.', { tempo: '1-1-2-0' }),
+      L('dips', 2, '20', 45, 'Nicht nach hinten ausweichen – Hüfte bleibt vorne in einer geraden Linie.', { seite: true, tempo: '1-0-1-0', bein: false, vorsicht: p === 'schulter' ? 'Bei Druck auf dem rechten Unterarm früher beenden.' : '' }), L('bug', 2, '20', 30, 'Unterer Rücken bleibt am Boden, ruhig weiteratmen.', { ges: true, tempo: '1-0-1-0', bein: false })
+    ], notiz: [{ t: 'Wenig, aber sauber', x: 'Wackelt die Landung, mach eine Pause. Du kannst jederzeit einzelne Übungen auslassen.' }]
+  };
+}
 })();

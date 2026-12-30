@@ -12,15 +12,13 @@ const lade = async q => {
 };
 /* Entscheidungen, die auf den Trainer warten */
 const offen = S => {
-  const d = F.heute(), L = F.steigerungen(S).map(g => ({ art: 'kg', g })); if (S.profil.plan !== 'bein' || S.profil.fall === 'B') return L; const st = S.steig || {};
-  if (!S.profil.lauf) { const b = F.bereitschaft(S, d); if (b.ok && !(st.frei && !st.frei.ja && F.jetzt() - st.frei.z < 7 * 864e5)) L.push({ art: 'frei', b }); return L; }
+  const d = F.heute(), L = F.steigerungen(S).map(g => ({ art: 'kg', g })); if (!Object.values(S.einheiten).some(e => !e.weg && e.k === 'laufstufe')) return L; const st = S.steig || {};
   const l = F.laufstufe(S, d), s = st.lauf; if (l.neu && !(s && s.ok === l.i)) L.push({ art: 'stufe', i: l.i }); else if (l.halt && s && s.halt !== undefined) L.push({ art: 'halt', i: s.halt }); return L;
 };
 const naechste = S => { for (let i = 0; i < 8; i++) { const d = F.plus(F.heute(), i), u = F.einheit(S, d); if (u && u.k !== 'ruhe' && !(i === 0 && F.erledigt(S, d).fertig)) return { d, u }; } return null; };
 const entscheid = (q, S, o) => {
   const kn = (a, x, t, ja) => `<button type="button" class="wahl${ja ? ' ja' : ''}" data-a="${a}" data-x="${x}" data-y="${q.id}">${t}</button>`;
   if (o.art === 'kg') return F.gewichtZeile(S, o.g, q.id);
-  if (o.art === 'frei') return `<div class="zeile entscheid"><span class="haupt"><b>Laufen freigeben?</b><small>An ${o.b.frei} von 14 Tagen schmerzfrei, ${o.b.geh} zügige Gehrunden ohne Schmerz</small></span><span class="reihe" style="gap:6px">${kn('trFrei', '', 'Noch nicht')}${kn('trFrei', '1', 'Ja', 1)}</span></div>`;
   if (o.art === 'stufe') return `<div class="zeile entscheid"><span class="haupt"><b>Nächste Laufstufe</b><small>Zwei ruhige Läufe. Weiter mit ${F.stufeText(o.i)}</small></span><span class="reihe" style="gap:6px">${kn('trStufe', 'halt' + (o.i - 1), 'Noch nicht')}${kn('trStufe', 'ok' + o.i, 'Passt', 1)}</span></div>`;
   return `<div class="zeile entscheid"><span class="haupt"><b>Laufstufe angehalten</b><small>Sie bleibt bei ${F.stufeText(o.i)}</small></span>${kn('trStufe', 'los', 'Weitergehen', 1)}</div>`;
 };
@@ -31,7 +29,7 @@ const karte = q => {
   return `<section class="karte stapel"><div class="reihe">${bild}<div class="waechst"><h2>${esc(S.profil.name || q.name)}</h2><p class="klein leise">${t.check ? 'Check-in ' + F.hm(t.check) + ' Uhr' : let1 ? 'Letzter Check-in am ' + F.dkurz(let1) : 'Noch kein Check-in'}</p></div>${ampelchip(a.f)}</div>
 ${a.g.length ? `<p class="klein leise">${esc(a.g.map(g => g.p && !q.pid ? 'Heute leichter' : g.t).join(', '))}</p>` : ''}<div class="stapel eng"><div class="reihe weit klein"><span>Diese Woche</span><b>${z(W.ist.n)} von ${z(W.soll.n)} Einheiten, ${F.dauer(W.ist.min)}</b></div><div class="fort"><i class="verlauf" style="width:${W.soll.n ? Math.min(100, W.ist.n / W.soll.n * 100) : 0}%"></i></div></div>
 ${L.length ? `<div><h3 style="margin-bottom:2px">Deine Entscheidung</h3><div class="liste">${L.map(o => entscheid(q, S, o)).join('')}</div></div>` : ''}
-${n ? `<div class="liste"><div class="zeile" style="min-height:0"><span class="rund flach">${ic(n.u.art, 'k')}</span><span class="haupt"><b>${esc(n.u.n)}</b><small>${[n.d === d ? 'Heute' : F.dlang(n.d), n.u.minT + ' min', F.vorgabe(S, n.u)].filter(Boolean).join(', ')}</small></span></div></div>` : ''}
+${(F.einheit(S, d) || {}).frei === 'nicht' ? '<p class="klein leise">Heute hat sie das Training ausgelassen.</p>' : ''}${n ? `<div class="liste"><div class="zeile" style="min-height:0"><span class="rund flach">${ic(n.u.art, 'k')}</span><span class="haupt"><b>${esc(n.u.n)}</b><small>${[n.d === d ? 'Heute' : F.dlang(n.d), n.u.minT + ' min', F.vorgabe(S, n.u)].filter(Boolean).join(', ')}</small></span></div></div>` : ''}
 ${K.map(([id, k]) => `<div class="hinweis akzent"><span class="waechst"><b>${F.dkurz(k.d)}:</b> ${esc(k.t)}</span><button type="button" data-a="trKommWeg" data-x="${esc(id)}" data-y="${q.id}" aria-label="Hinweis löschen" style="min-width:36px;min-height:36px;display:grid;place-items:center">${ic('weg', 'k')}</button></div>`).join('')}
 <div class="reihe" style="gap:8px"><button type="button" class="taste ruhig schmal waechst" data-a="trKomm" data-x="${q.id}">Hinweis schreiben</button><button type="button" class="taste ruhig schmal waechst" data-a="trAnsehen" data-x="${q.id}">Ansehen</button></div>${q.code ? `<div class="reihe weit"><span class="mini leise">${D.stand ? 'Stand ' + (F.iso(new Date(D.stand)) === d ? 'heute' : F.dkurz(F.iso(new Date(D.stand)))) + ' um ' + F.hm(D.stand) : ''}</span><button type="button" class="textknopf mini" data-a="trWeg" data-x="${q.id}" style="min-height:36px">Entfernen</button></div>` : ''}</section>`;
 };
@@ -51,8 +49,6 @@ const schreib = async (q, neu) => {
 const los = async (q, neu, text) => { try { await schreib(q, neu); F.meldung(text); } catch (e) { F.meldung(e.message || 'Das ging gerade nicht'); } };
 F.trainerAntwort = (id, k, ja) => { const q = quelle(id), S = daten[id].S, g = F.steigerungen(S).find(x => x.k === k); if (g) los(q, { steig: { [k]: { von: g.von, auf: g.auf, ja, d: g.d } } }, ja ? 'Freigegeben' : 'Bleibt, wie es ist'); };
 F.akt.trStufe = (el, x) => { const n = +x.replace(/\D/g, ''); los(quelle(el.dataset.y), { steig: { lauf: x === 'los' ? { weg: 1 } : x.startsWith('halt') ? { halt: n } : { ok: n } } }, x.startsWith('halt') ? 'Sie bleibt auf dieser Stufe' : 'Freigegeben'); };
-F.akt.trFrei = (el, x) => { const q = quelle(el.dataset.y); if (!x) return los(q, { steig: { frei: { ja: false } } }, 'Die App fragt in einer Woche wieder'); F.blatt(`${kopf('Laufen freigeben?')}<p>Danach stehen dreimal pro Woche kurze Geh-Läufe im Plan. Los geht es mit ${F.stufeText(0)}. Weiter geht es erst nach zwei ruhigen Läufen.</p><button type="button" class="taste" data-a="trFreiJa" data-x="${q.id}">Ja, freigeben</button><button type="button" class="taste ruhig" data-a="zu">Abbrechen</button>`); };
-F.akt.trFreiJa = (el, id) => { F.zu(true); los(quelle(id), { steig: { frei: { ja: true } } }, 'Laufen ist freigegeben'); };
 
 /* ---------- Hinweis zu einer Einheit ---------- */
 const hinweisBlatt = (S, ziel, d0) => {

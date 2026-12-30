@@ -17,10 +17,10 @@ document.addEventListener('gewaehlt', e => { if (e.detail !== 'be') return; cons
 /* liest die Karte; ohne Karte bleibt alles, wie es war */
 F.zyklusLesen = (r, t) => { const k = $('#c-zy', r); if (!k) return {}; const be = +(gew(k, 'be') || 0), an = $('[data-a=zyPe]', k).getAttribute('aria-checked') === 'true'; return { pe: an ? +(gew(k, 'bl') || 2) : null, be: be || null, bw: be ? gew(k, 'bw') : null, wie: be === (t.be || 0) ? t.wie || null : null }; };
 
-/* ---------- Heute: selbst entscheiden ---------- */
+/* ---------- Gelber oder roter Tag: Die App schlägt weniger vor, sie entscheidet ---------- */
 F.wieWahl = (S, d, a) => {
-  const t = S.tage[d] || {}; if (A.nur || d !== F.heute() || !t.check || F.erledigt(S, d).fertig || (t.be || 0) < 2) return ''; if (t.wie) return `<div class="reihe weit"><span class="klein leise">${t.wie === 'plan' ? 'Du trainierst heute wie geplant.' : 'Heute nur locker.'}</span><button type="button" class="textknopf" data-a="wie" data-x="">Rückgängig</button></div>`;
-  return t.be === 2 && a && a.privat ? `<div class="reihe" style="gap:8px"><button type="button" class="taste ruhig schmal waechst" data-a="wie" data-x="plan">Wie geplant</button><button type="button" class="taste ruhig schmal waechst" data-a="wie" data-x="locker">Nur locker</button></div>` : '';
+  const t = S.tage[d] || {}; if (A.nur || d !== F.heute() || !t.check || F.erledigt(S, d).fertig || !a || !a.f) return ''; if (t.wie && (a.f !== 'gruen' || (t.be || 0) > 1)) return `<div class="reihe weit"><span class="klein leise">${t.wie === 'plan' ? 'Du trainierst heute wie geplant.' : 'Heute nur locker.'}</span><button type="button" class="textknopf" data-a="wie" data-x="">Rückgängig</button></div>`;
+  const u = F.einheit(S, d); return u && u.leichter ? `<div class="reihe" style="gap:8px"><button type="button" class="taste ruhig schmal waechst" data-a="wie" data-x="plan">Wie geplant</button>${t.be === 2 && a.privat ? '<button type="button" class="taste ruhig schmal waechst" data-a="wie" data-x="locker">Nur locker</button>' : ''}</div>` : '';
 };
 F.akt.wie = (el, x) => { F.setzTag(F.heute(), { wie: x || null }); F.neu(); };
 

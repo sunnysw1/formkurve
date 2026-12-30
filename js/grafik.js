@@ -99,7 +99,7 @@ F.saeulen = (el, o) => {
 };
 
 /* ---------- Belastungsprofil einer Einheit ---------- */
-F.profil = bl => { const g = bl.reduce((s, b) => s + b.s, 0), mx = Math.max(...bl.map(b => b.z)) >= 3 ? 1 : 1.5; return `<div class="profil" role="img" aria-label="Ablauf der Einheit">${bl.map(b => `<i class="z${b.z}" style="flex:${(b.s / g * 100).toFixed(2)} 1 0;height:${[0, 34, 62, 100, 100, 100][b.z] * mx}%"></i>`).join('')}</div>`; };
+F.profil = bl => { const g = bl.reduce((s, b) => s + b.s, 0), mx = Math.max(...bl.map(b => b.z)) >= 3 ? 1 : 1.5; return `<div class="profil${bl.length > 16 ? ' dicht' : ''}" role="img" aria-label="Ablauf der Einheit">${bl.map(b => `<i class="z${b.z}" style="flex:${(b.s / g * 100).toFixed(2)} 1 0;height:${[0, 34, 62, 100, 100, 100][b.z] * mx}%"></i>`).join('')}</div>`; };
 F.legendeArten = (S, a) => `<div class="legende">${a.map(k => `<span><i class="punkt s-${F.ARTEN[k].c}"></i>${k === 'gehen' ? 'Zügiges Gehen' : F.ARTEN[k].n}</span>`).join('')}</div>`;
 
 /* ---------- Bewegte Figuren aus Bildbögen ---------- */
@@ -141,7 +141,7 @@ F.phasen = (U, tempo) => {
 F.uebfigur = (cv, S, k, tempo, takt) => { const v = F.variante(S), m = F.BILD[k], U = F.UEB[S.profil.plan][k]; return m ? new Figur(cv, `bilder/ue/${k}_${v}.webp`, m, F.phasen(U, tempo), { schatten: `bilder/ue/${k}_s.webp`, start: U.ab ? 1 : 0, takt }) : null; };
 
 /* ---------- Bildfläche einer Sportart: eigenes Foto oder Figur ---------- */
-const STARK = { haupt: 'goblet', zusatz: 'row2', erhalt: 'thrust', aktiv: 'bridge', entlastet: 'curl' };
+const STARK = { haupt: 'goblet', zusatz: 'row2', erhalt: 'thrust', aktiv: 'bridge', entlastet: 'curl', athletik: 'bound' };
 F.bild = (S, pid, art, o = {}) => {
   const e = F.eigen.url(pid, art === 'gehen' || art === 'ruhe' ? 'erholung' : art), v = F.variante(S), a = art === 'ruhe' ? '' : ` data-figur="${art}"`;
   if (e) return `<img class="foto" src="${e}" alt="">`;

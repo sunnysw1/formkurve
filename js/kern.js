@@ -45,7 +45,7 @@ F.klemm = (n, a, b) => Math.min(b, Math.max(a, n));
 F.FASSUNG = 1;
 F.leer = () => ({
   v: F.FASSUNG,
-  profil: { name: '', jahr: null, groesse: null, gewicht: null, maxpuls: null, plan: 'bein', fall: 'A', lauf: false, start: F.montag(F.heute()), seit: '', ziel: '', zielD: '', zielS: 'sprint', basis: {}, tage: 6, z: 0 },
+  profil: { name: '', jahr: null, groesse: null, gewicht: null, maxpuls: null, plan: 'bein', fall: 'A', lauf: true, laufAb: '', v: 2, start: F.montag(F.heute()), seit: '', ziel: '', zielD: '', zielS: 'sprint', basis: {}, tage: 6, z: 0 },
   einst: { farbe: 'rosa', modus: 'hell', figur: '', ton: true, kacheln: ['rp', 'hfv', 'bb', 'schritte'], supp: [...F.SUPP], gew: [...F.GEW], gewab: {}, gewv: F.GEWV, z: 0 },
   tage: {}, einheiten: {}, tausch: {}, tests: {}, kurven: {}, termine: {}, steig: {}, wochen: {}, komm: {}, zyklus: {}, live: null
 });
@@ -53,6 +53,9 @@ const obj = o => o && typeof o === 'object' && !Array.isArray(o) ? o : {};
 F.heil = roh => {
   const L = F.leer(), S = obj(roh), r = { ...L, ...S };
   r.profil = { ...L.profil, ...obj(S.profil) }; r.einst = { ...L.einst, ...obj(S.einst) };
+  /* ältere Profile: Laufen gehört jetzt immer zum Plan. War es bisher aus, beginnt der Laufaufbau in dieser Woche. */
+  if (S.profil && obj(S.profil).v !== 2) { if (obj(S.profil).lauf === false) r.profil.laufAb = F.montag(F.heute()); r.profil.lauf = true; r.profil.v = 2; }
+  if (!F.gueltig(r.profil.laufAb || '')) r.profil.laufAb = ''; r.profil.lauf = r.profil.lauf !== false;
   if (!F.gueltig(r.profil.start)) r.profil.start = L.profil.start;
   r.profil.start = F.montag(r.profil.start);
   if (!['bein', 'schulter'].includes(r.profil.plan)) r.profil.plan = 'bein';

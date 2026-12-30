@@ -9,12 +9,12 @@ const utc = d => d.toISOString().replace(/[-:]|\.\d{3}/g, ''), kurz = d => d.rep
 /* zeit: '' für ganztägig oder 'HH:MM' */
 F.kalenderText = (S, zeit) => {
   const Z = /^([01]\d|2[0-3]):[0-5]\d$/.test(zeit || '') ? zeit : '', P = S.profil, stempel = utc(new Date(Date.UTC(...P.start.split('-').map((x, i) => i === 1 ? x - 1 : +x)))), o = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Formkurve//Training//DE', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:Training', 'NAME:Training', 'REFRESH-INTERVAL;VALUE=DURATION:PT6H', 'X-PUBLISHED-TTL:PT6H'];
-  /* mit eigenem Ziel: diese Woche und die sieben danach; das Abo rückt von selbst weiter */
-  const feld = F.ziel(S) === 'feld', erste = feld ? 1 : Math.max(1, F.planwoche(S, F.heute())), letzte = feld ? F.WOCHEN : Math.min(erste + 7, F.wochenzahl(S));
+  /* diese Woche und die sieben danach; das Abo rückt von selbst weiter */
+  const erste = Math.max(1, F.planwoche(S, F.heute())), letzte = Math.min(erste + 7, F.wochenzahl(S));
   for (let i = (erste - 1) * 7; i < letzte * 7; i++) {
     const d = F.plus(P.start, i), u = F.einheit(S, d, true); if (!u || !u.zaehlt) continue; o.push('BEGIN:VEVENT', 'UID:' + kurz(d) + '@formkurve', 'DTSTAMP:' + stempel);
     if (Z) { const [h, m] = Z.split(':').map(Number), a = F.datum(d); a.setHours(h, m, 0, 0); o.push('DTSTART:' + utc(a), 'DTEND:' + utc(new Date(+a + u.min * 60000))); } else o.push('DTSTART;VALUE=DATE:' + kurz(d), 'DTEND;VALUE=DATE:' + kurz(F.plus(d, 1)), 'TRANSP:TRANSPARENT');
-    o.push('SUMMARY:' + sauber(u.n + (u.opt ? ' (freiwillig)' : '')), 'DESCRIPTION:' + sauber([u.minT + ' min', u.art === 'schwimmen' ? F.schwimmsatz(u.k, u.m, u.x, P.plan).kurz : u.k === 'laufstufe' ? F.stufeText(u.x.stufe || 0) : u.zone ? 'Zone ' + u.zone + ', ' + F.ZONEN[u.zone][2].toLowerCase() : u.ueb ? u.ueb.length + ' Übungen' : '', (feld ? 'Woche ' + F.planwoche(S, d) + ' von 8. ' : '') + 'Details und Anpassung an den Tag stehen in der App.'].filter(Boolean).join('\n')));
+    o.push('SUMMARY:' + sauber(u.n + (u.opt ? ' (freiwillig)' : '')), 'DESCRIPTION:' + sauber([u.minT + ' min', u.art === 'schwimmen' ? F.schwimmsatz(u.k, u.m, u.x).kurz : u.k === 'laufstufe' ? F.stufeText(u.x.stufe || 0) : u.x && u.x.r ? F.reiheText(u) : u.zone ? 'Zone ' + u.zone + ', ' + F.ZONEN[u.zone][2].toLowerCase() : u.ueb ? u.ueb.length + ' Übungen' : '', 'Die zweite Option und alle Details stehen in der App.'].filter(Boolean).join('\n')));
     if (Z) o.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:-PT30M', 'DESCRIPTION:' + sauber(u.n), 'END:VALARM'); o.push('END:VEVENT');
   }
   o.push('END:VCALENDAR'); return o.map(falten).join('\r\n') + '\r\n';
