@@ -43,12 +43,10 @@ F.klemm = (n, a, b) => Math.min(b, Math.max(a, n));
 
 /* ---------- Leerer Stand und Reparatur alter oder beschädigter Daten ---------- */
 F.FASSUNG = 1;
-F.SUPP = ['Vitamin D', 'Magnesium', 'Omega-3'];
-F.GEW = ['Genug getrunken', 'Rund ums Training gegessen', 'Gedehnt oder mobilisiert', 'Koffein am Nachmittag', 'Lange am Handy vor dem Schlafen'];
 F.leer = () => ({
   v: F.FASSUNG,
   profil: { name: '', jahr: null, groesse: null, gewicht: null, maxpuls: null, plan: 'bein', fall: 'A', lauf: false, start: F.montag(F.heute()), seit: '', ziel: '', zielD: '', zielS: 'sprint', basis: {}, tage: 6, z: 0 },
-  einst: { farbe: 'rosa', modus: 'hell', figur: '', ton: true, kacheln: ['rp', 'hfv', 'bb', 'schritte'], supp: [...F.SUPP], gew: [...F.GEW], z: 0 },
+  einst: { farbe: 'rosa', modus: 'hell', figur: '', ton: true, kacheln: ['rp', 'hfv', 'bb', 'schritte'], supp: [...F.SUPP], gew: [...F.GEW], gewab: {}, gewv: F.GEWV, z: 0 },
   tage: {}, einheiten: {}, tausch: {}, tests: {}, kurven: {}, termine: {}, steig: {}, wochen: {}, komm: {}, zyklus: {}, live: null
 });
 const obj = o => o && typeof o === 'object' && !Array.isArray(o) ? o : {};
@@ -61,6 +59,7 @@ F.heil = roh => {
   if (!['A', 'B', 'C'].includes(r.profil.fall)) r.profil.fall = 'A';
   if (!['', 'feld', 'laufen', 'triathlon'].includes(r.profil.ziel)) r.profil.ziel = ''; if (!F.gueltig(r.profil.zielD || '')) r.profil.zielD = ''; if (!F.gueltig(r.profil.seit || '')) r.profil.seit = ''; r.profil.basis = obj(r.profil.basis); r.profil.tage = F.klemm(+r.profil.tage || 6, 3, 6); r.zyklus = obj(S.zyklus);
   ['kacheln', 'supp', 'gew'].forEach(k => { if (!Array.isArray(r.einst[k])) r.einst[k] = L.einst[k]; });
+  F.auswahlHeilen(r.einst, S.einst && typeof S.einst === 'object' ? S.einst.gewv : F.GEWV);
   ['tage', 'einheiten', 'tausch', 'tests', 'kurven', 'termine', 'steig', 'wochen', 'komm'].forEach(k => {
     r[k] = obj(S[k]); Object.keys(r[k]).forEach(i => { if (!r[k][i] || typeof r[k][i] !== 'object') delete r[k][i]; });
   });
@@ -167,21 +166,5 @@ F.woche = (S, mo) => {
   });
   const l = tage.map(t => t.last || 0), m = F.mittel(l), s = F.streu(l);
   return { mo, tage, ist, soll, monotonie: s && m ? m / s : null };
-};
-
-/* ---------- Muster im Tagebuch: Nächte nach Tagen mit und ohne Eintrag ---------- */
-F.muster = (S, bis, tage = 60) => {
-  const aus = [];
-  S.einst.gew.concat(S.einst.supp).forEach(name => {
-    const mit = [], ohne = [];
-    for (let i = tage; i >= 1; i--) {
-      const d = F.plus(bis, -i), t = S.tage[d], v = F.wert(S, 'sp', F.plus(d, 1)); if (!t || !t.buch || v === null) continue;
-      ((t.gew || []).concat(t.supp || []).includes(name) ? mit : ohne).push(v);
-    }
-    if (mit.length < 5 || ohne.length < 5) return;
-    /* nur deutliche Unterschiede: mindestens 3 Punkte und mehr als das Doppelte des Standardfehlers */
-    const d = F.mittel(mit) - F.mittel(ohne), se = Math.sqrt(F.streu(mit) ** 2 / mit.length + F.streu(ohne) ** 2 / ohne.length); if (Math.abs(d) >= 3 && Math.abs(d) >= 2 * se) aus.push({ name, d, mit: mit.length, ohne: ohne.length });
-  });
-  return aus.sort((a, b) => Math.abs(b.d) - Math.abs(a.d));
 };
 })();

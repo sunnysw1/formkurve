@@ -80,6 +80,8 @@ F.akt.zu = () => F.schliessen();
 F.akt.um = el => { el.setAttribute('aria-checked', el.getAttribute('aria-checked') === 'true' ? 'false' : 'true'); merken(el); };
 F.akt.waehl = el => {
   const g = el.closest('[data-gruppe]'), an = el.getAttribute('aria-pressed') === 'true'; if (!g.dataset.mehr) $$('[data-a=waehl]', g).forEach(b => b.setAttribute('aria-pressed', 'false'));
+  /* „Nichts davon“ und alles andere schließen sich aus */
+  else if (g.dataset.nix && !an) $$('[data-a=waehl][aria-pressed=true]', g).forEach(b => { if ((b.dataset.x === g.dataset.nix) !== (el.dataset.x === g.dataset.nix)) b.setAttribute('aria-pressed', 'false'); });
   el.setAttribute('aria-pressed', g.dataset.pflicht ? 'true' : String(!an)); merken(el); g.dispatchEvent(new CustomEvent('gewaehlt', { detail: g.dataset.gruppe, bubbles: true }));
 };
 const regeln = el => { delete el.dataset.leer; el.style.setProperty('--p', (el.value - el.min) / (el.max - el.min) * 100 + '%'); const r = el.closest('.regler'); if (r) $('output', r).innerHTML = F.reglerText(r.dataset.regler, +el.value); };

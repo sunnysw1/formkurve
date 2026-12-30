@@ -3,10 +3,10 @@
 'use strict';
 const F = globalThis.F, A = F.A, { $, $$ } = F.form, auf = F.auf;
 
-F.STAND = 'Probeversion 6 vom 30.12.2026';
+F.STAND = 'Probeversion 7 vom 30.12.2026';
 /* ---------- Gestaltung ---------- */
 F.thema = () => {
-  const E = A.S ? A.S.einst : { farbe: 'rosa', modus: 'hell' }, r = document.documentElement; r.dataset.farbe = F.FARBEN[E.farbe] ? E.farbe : 'rosa'; r.dataset.modus = E.modus === 'dunkel' ? 'dunkel' : 'hell'; F.umkleiden();
+  const E = A.S ? A.S.einst : { farbe: 'rosa', modus: 'hell' }, r = document.documentElement; r.dataset.farbe = F.FARBEN[E.farbe] ? E.farbe : 'rosa'; r.dataset.modus = E.modus === 'dunkel' ? 'dunkel' : 'hell'; F.hintergrund(); F.umkleiden();
   const m = $('meta[name=theme-color]'); if (m) m.content = getComputedStyle(r).getPropertyValue('--b1').trim();
 };
 
@@ -65,17 +65,17 @@ addEventListener('storage', e => { if (e.key === 'form.p.' + A.pid && e.newValue
 const neuesBeispiel = () => { const alt = A.S; A.S = F.beispiel(alt.profil.plan, { farbe: alt.einst.farbe, modus: alt.einst.modus, ton: alt.einst.ton, kacheln: alt.einst.kacheln }, alt.profil.ziel === (alt.profil.plan === 'bein' ? 'laufen' : 'triathlon') ? undefined : alt.profil.ziel || 'feld'); F.sichern(true); };
 /* Offline-Dienst: nur in der eigenständigen App. Neue Fassungen werden angeboten, nie mitten im Training geladen. */
 const dienst = () => {
-  if (!F.eigenstaendig || !('serviceWorker' in navigator) || !$('link[rel=manifest]')) return; const D = navigator.serviceWorker, war = !!D.controller; let neu = false;
-  const biete = w => F.meldung('Neue Fassung ist da', 'Laden', () => { neu = true; w.postMessage('los'); }, 25000);
-  D.register('sw.js').then(r => { if (r.waiting && D.controller) biete(r.waiting); r.addEventListener('updatefound', () => { const w = r.installing; w && w.addEventListener('statechange', () => { if (w.state === 'installed' && D.controller) biete(w); }); }); document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); }); }).catch(() => {});
-  D.addEventListener('controllerchange', () => { if (war && neu) location.reload(); }); D.ready.then(() => setTimeout(vorrat, 5000)).catch(() => {});
+  if (!F.eigenstaendig || !('serviceWorker' in navigator) || !$('link[rel=manifest]')) return; const D = navigator.serviceWorker; let neu = false, reg = null;
+  const biete = w => F.meldung('Neue Fassung ist da', 'Laden', () => { neu = true; ((reg && reg.waiting) || w).postMessage('los'); setTimeout(() => location.reload(), 5000); }, 25000);
+  D.register('sw.js').then(r => { reg = r; if (r.waiting && D.controller) biete(r.waiting); r.addEventListener('updatefound', () => { const w = r.installing; w && w.addEventListener('statechange', () => { if (w.state === 'installed' && D.controller) biete(w); }); }); document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); }); }).catch(() => {});
+  D.addEventListener('controllerchange', () => { if (neu) location.reload(); }); D.ready.then(() => setTimeout(vorrat, 5000)).catch(() => {});
 };
 /* Bewegungsbilder des eigenen Plans nach und nach holen, damit sie auch im Keller ohne Netz laufen */
 const vorrat = async () => { const c = navigator.connection; if (!A.S || (c && c.saveData) || !navigator.onLine) return; const v = F.variante(A.S), l = [...Object.keys(F.SCHLEIFE), ...Object.keys(F.UEB[A.S.profil.plan]).filter(k => F.BILD[k]).map(k => 'ue/' + k)]; for (const k of l) { try { await fetch(`bilder/${k}_${v}.webp`); } catch (e) { return; } await new Promise(r => setTimeout(r, 120)); } };
 /* In Claude lädt eine neue Fassung offene Seiten neu: angefangene Eingaben kommen danach wieder */
 const merken = () => {
   const l = F.stapel[F.stapel.length - 1], o = { tab: A.tab }; if (!F.geraet.fest() && A.S && !A.nur) { const { freigabe, ...r } = A.S; Object.assign(o, { S: r, pid: A.pid, profile: F.geraet.profile() }); }
-  if (l && l.o.hot && l.neuwert) o.form = { a: l.o.hot, w: Object.fromEntries($$('input[id],textarea[id]', l.b).map(i => [i.id, i.value])), g: $$('[data-gruppe]', l.b).map(g => [g.dataset.gruppe, $$('[aria-pressed=true]', g).map(b => b.dataset.x)]) }; return o;
+  if (l && l.o.hot && l.neuwert) o.form = { a: l.o.hot, w: Object.fromEntries($$('input[id],textarea[id]', l.b).map(i => [i.id, i.value])), g: [...new Set($$('[data-gruppe]', l.b).map(g => g.dataset.gruppe))].map(n => [n, $$(`[data-gruppe="${n}"] [aria-pressed=true]`, l.b).map(b => b.dataset.x)]) }; return o;
 };
 const zurueck = f => { auf[f.a[0]](f.a[1]); const b = F.stapel[F.stapel.length - 1].b; Object.entries(f.w).forEach(([i, v]) => { const e = document.getElementById(i); if (e && e.value !== v) { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); } }); f.g.forEach(([n, l]) => $$('[data-gruppe="' + n + '"] .wahl', b).forEach(x => x.setAttribute('aria-pressed', String(l.includes(x.dataset.x))))); };
 F.start = alt => {

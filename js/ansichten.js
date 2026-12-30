@@ -43,7 +43,7 @@ const ringkarte = (S, d, a) => {
 };
 const standreihe = (S, d, x) => {
   const t = S.tage[d] || {}, T = x.u && x.u.frei ? F.termineAm(S, d).filter(q => q.a) : [], k = (a, n, i, an, dran) => `<button type="button" data-a="${a}" class="${an ? 'an' : dran ? 'dran' : ''}">${ic(an ? 'ok' : i)}${n}</button>`;
-  return `<div class="stand" role="group" aria-label="Dein Tag">${k('checkin', 'Check-in', 'herz', t.check, true)}${T.length ? k('heuteEinheit', T[0].a === 'hockey' ? 'Hockey' : 'Termin', T[0].a === 'hockey' ? 'hockey' : 'sonst', T.every(q => F.terminDa(S, d, q)), t.check) : k('heuteEinheit', x.u && !x.u.zaehlt ? 'Erholung' : 'Training', 'kraft', x.fertig || (x.u && x.u.k === 'ruhe'), t.check)}${k('eintragHeute', 'Tagebuch', 'stift', t.buch, false)}</div>`;
+  return `<div class="stand" role="group" aria-label="Dein Tag">${k('checkin', 'Check-in', 'herz', t.check, true)}${T.length ? k('heuteEinheit', T[0].a === 'hockey' ? 'Hockey' : 'Termin', T[0].a === 'hockey' ? 'hockey' : 'sonst', T.every(q => F.terminDa(S, d, q)), t.check) : k('heuteEinheit', x.u && !x.u.zaehlt ? 'Erholung' : 'Training', 'kraft', x.fertig || (x.u && x.u.k === 'ruhe'), t.check)}${k('eintragHeute', 'Tagebuch', 'stift', F.gefragt(t), false)}</div>`;
 };
 F.planbild = (S, u, extra = '') => {
   const foto = F.eigen.url(A.pid, ['gehen', 'ruhe'].includes(u.art) ? 'erholung' : u.art);
