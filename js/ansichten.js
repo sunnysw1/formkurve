@@ -56,7 +56,7 @@ const heutekarte = (S, d, x, a) => {
   const u = x.u; if (!u) return `<section class="karte leerbild">${ic('plan')}<h2>Dein Plan startet am ${F.dlang(S.profil.start)}</h2><p class="klein leise">Bis dahin kannst du Training frei eintragen.</p>${A.nur ? '' : '<button type="button" class="taste schmal zweit" data-a="nachtragen">Aktivität eintragen</button>'}</section>`;
   const an = u.geaendert || u.ersatz, h = (an ? F.anpassung(u, a) : '') + F.wieWahl(S, d, a) + F.kommentar(S, d);
   let k = '';
-  if (S.live) k = '<button type="button" class="taste" data-a="live">Weitermachen</button>';
+  if (S.live) k = `<button type="button" class="taste" data-a="live">${S.live.n && S.live.n !== u.n ? 'Weiter mit ' + esc(S.live.n) : 'Weitermachen'}</button>`;
   else if (x.fertig) { const e = x.e[x.e.length - 1] || F.einheitenAm(S, d)[0]; k = `<button type="button" class="zeile" data-a="aktiv" data-x="${esc(e.id)}" style="padding:0;min-height:48px"><span class="haken">${ic('ok')}</span><span class="haupt"><b>Geschafft: ${F.dauer(e.min)}</b><small>${e.rpe ? 'Anstrengung ' + e.rpe + ' von 10' : 'Ansehen und ergänzen'}</small></span>${ic('weiter', 'k')}</button>`; }
   else if (A.nur) k = '';
   else if (u.k === 'ruhe') k = u.frei && F.termineAm(S, d).length ? '' : `<button type="button" class="taste ruhig" data-a="nachtragen">Aktivität eintragen</button>`;
