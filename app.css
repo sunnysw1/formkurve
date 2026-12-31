@@ -42,6 +42,7 @@ button:disabled{cursor:default;opacity:.5}
 a{color:var(--at)}img{max-width:100%;display:block}
 :focus-visible{outline:3px solid var(--at);outline-offset:2px;border-radius:12px}
 [hidden]{display:none!important}
+.vorlesen{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .leise{color:var(--leise)}.klein{font-size:14px;line-height:1.4}.mini{font-size:13px;line-height:1.35}.mitte{text-align:center}.fett{font-weight:660}.rechts{text-align:right}.nb{white-space:nowrap}
 .ic{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
 .ic.k{width:16px;height:16px;stroke-width:1.9}
@@ -459,9 +460,9 @@ body:has(.sperre) #meldung{visibility:hidden;pointer-events:none;transition:none
 .sperre p{font-size:20px;font-weight:620;color:#CFC4CB}.sperre b{font-size:min(24vw,104px);font-weight:760;letter-spacing:-.04em;line-height:1}
 .sperre button{position:relative;overflow:hidden;margin-top:56px;min-height:56px;padding:0 28px;border-radius:99px;border:1.5px solid rgba(255,255,255,.4);color:#F6EFF3;font-weight:660;font-size:16px;touch-action:none}.sperre button::before{content:"";position:absolute;inset:0;background:rgba(255,255,255,.26);transform:scaleX(0);transform-origin:left}.sperre button.haelt::before{transform:scaleX(1);transition:transform .9s linear}
 /* Zurück nach einer Pause */
-.schritte{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;border-radius:18px;background:var(--spur);text-align:left}
-.schritte b{display:block;font-size:15px;font-weight:660;line-height:1.3}
-.schritte small{display:block;font-size:14px;line-height:1.4;color:var(--leise)}
+.schrittzeile{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;border-radius:18px;background:var(--spur);text-align:left}
+.schrittzeile b{display:block;font-size:15px;font-weight:660;line-height:1.3}
+.schrittzeile small{display:block;font-size:14px;line-height:1.4;color:var(--leise)}
 .schrittpunkte{display:grid;gap:4px;flex:none}
 .schrittpunkte i{width:8px;height:8px;border-radius:50%;background:var(--linie)}
 .schrittpunkte i.an{background:var(--a)}
@@ -537,3 +538,38 @@ body:has(.sperre) #meldung{visibility:hidden;pointer-events:none;transition:none
 .neuliste q{quotes:"„" "“";margin-top:5px;padding:8px 12px;border-radius:14px;background:var(--spur);font-size:15px;line-height:1.4;overflow-wrap:anywhere}
 .wahlzeile .textknopf{flex:none}
 @media (max-width:374px){.wahlzeile{gap:14px}}
+
+/* ---------- Üblicher Bereich: schraffiert ist üblich, der Punkt heute, der Strich der Schnitt der 7 Tage davor ---------- */
+.bliste{display:grid;margin-top:-8px}
+.bzeile{position:relative;display:grid;gap:8px;width:100%;padding:11px 0 9px;border-bottom:1px solid var(--linie);text-align:left}
+.bzeile:last-child{border-bottom:0}
+.bzeile .n{font-size:15px;font-weight:620}
+.bzeile b{font-size:18px;line-height:1;font-weight:720;letter-spacing:-.01em}.bzeile b small{margin-left:3px;font-size:13px;font-weight:560;letter-spacing:0;color:var(--leise)}
+.bzeile .unter{font-size:13px;color:var(--leise)}
+.balken{position:relative;display:block;height:12px;border:0 solid transparent;border-width:0 8px;border-radius:99px;background:var(--spur) border-box}
+.balken i,.lband{border-radius:99px;background:repeating-linear-gradient(-45deg,color-mix(in srgb,var(--a) 74%,transparent) 0 1.5px,color-mix(in srgb,var(--a) 16%,transparent) 1.5px 5.5px)}
+.balken i{position:absolute;top:0;bottom:0;min-width:10px}
+.balken s{position:absolute;top:-5px;bottom:-5px;width:2.5px;margin-left:-1.25px;border-radius:9px;background:var(--tinte);opacity:.55}
+.balken u{position:absolute;top:50%;width:17px;height:17px;margin:-8.5px;border-radius:50%;background:var(--a);border:2.5px solid var(--fest)}
+:root[data-modus=dunkel] .balken i,:root[data-modus=dunkel] .lband{background:repeating-linear-gradient(-45deg,color-mix(in srgb,var(--ad) 72%,transparent) 0 1.5px,color-mix(in srgb,var(--ad) 14%,transparent) 1.5px 5.5px)}
+.legende .lpunkt{width:11px;height:11px;border-radius:50%;background:var(--a)}.legende .lstrich{width:2.5px;height:14px;border-radius:9px;background:var(--tinte);opacity:.55;margin:0 3px}.legende .lband{width:22px;height:11px}
+
+/* Schlafuhr und Schlafbilanz */
+.suhrkarte .titelzeile h2{flex:none}.suhrkarte .titelzeile .mini{text-align:right}.suhrkarte .nb{font-size:18px}.suhr{width:148px;flex:none}.suhr svg{display:block;width:100%}
+.suhr .rand{fill:none;stroke:var(--leise);stroke-width:1.2;opacity:.45}.suhr text{fill:var(--leise);font-size:13.5px;font-weight:600}
+.suhr .nacht1{fill:none;stroke:var(--a);stroke-width:11;stroke-linecap:round}.suhr .ueblich{fill:none;stroke:var(--leise);stroke-width:6;stroke-dasharray:3 2.6}
+.lnacht{flex:none;width:18px;height:8px;border-radius:9px;background:var(--a)}.lueblich{flex:none;width:18px;height:6px;background:repeating-linear-gradient(90deg,var(--leise) 0 3px,transparent 3px 5.5px)}
+.dia[data-dia=bilanz]{min-height:128px}.dia .wenig{fill:var(--a)}.dia .viel{fill:var(--leise);opacity:.6}.dia .null{stroke:var(--leise);stroke-width:1.3}
+@media(max-width:350px){.suhr{width:112px}.suhrkarte .nb{font-size:16.5px}}
+
+/* ---------- Atemübung ---------- */
+.ebene.atem{background:linear-gradient(175deg,var(--b1) 0,var(--b2) 38%,var(--b3) 72%,var(--b4) 100%)}
+.atem .innen{max-width:560px}.innen.atemlauf{min-height:100%;grid-template-rows:auto 1fr auto auto;gap:14px}
+.atembuehne{display:grid;place-items:center}
+.atemkreis{position:relative;width:min(78vw,320px,46vh);aspect-ratio:1;margin:0 auto;display:grid;place-items:center;text-align:center}
+.atemkreis svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.atemkreis .bahn,.atemkreis .weg{fill:none;stroke-width:4}.atemkreis .bahn{stroke:var(--spur)}.atemkreis .weg{stroke:var(--a);stroke-linecap:round}
+.atemkreis>i{position:absolute;inset:6%;border-radius:50%;background:color-mix(in srgb,var(--a) 20%,transparent);border:2px solid var(--a);transform:scale(.5)}
+.atemkreis>div{position:relative}.atemkreis b{display:block;font-size:26px;line-height:1.1;font-weight:730;letter-spacing:-.02em}.atemkreis span{display:block;min-height:1.35em;font-size:20px;font-weight:640;color:var(--leise)}
+.atemkreis.ruht{width:96px}.atemkreis.ruht>i{inset:0;animation:atmen 10s ease-in-out infinite}@keyframes atmen{0%,100%{transform:scale(.55)}40%{transform:scale(1)}}
+.atemok{width:78px;height:78px;border-radius:50%;display:grid;place-items:center;background:var(--gruen-f)}.leerbild .atemok .ic{color:var(--gruen-t);width:38px;height:38px;stroke-width:2.4}

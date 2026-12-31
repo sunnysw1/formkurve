@@ -51,8 +51,17 @@ F.ersteSchritte = S => {
 /* Wer die App schon länger hat, sieht den Hinweis auf die Erinnerungen einmal, bis sie an sind oder er ihn ausblendet */
 F.neuKarte = S => A.nur || S.demo || S.einst.neu >= 9 || !F.eigenstaendig || !globalThis.FORM_SERVER || !['aus', 'browser'].includes(F.erinLage(S)) ? '' : `<section class="karte" style="padding:6px 8px 6px 16px"><div class="zeile"><button type="button" class="reihe waechst" data-a="erinnerungen" style="min-height:44px;text-align:left"><span class="rund" style="width:40px;height:40px;background:var(--as);color:var(--at);border:0">${ic('glocke', 'k')}</span><span class="haupt"><b>Erinnerungen einschalten</b><small>Mitteilung, wenn etwas offen ist</small></span></button><button type="button" class="rund" data-a="neuWeg" aria-label="Ausblenden" style="background:none;border:0">${ic('zu', 'k')}</button></div></section>`;
 /* Was seit der letzten Fassung dazugekommen ist: einmal zeigen, bis sie es ausblendet */
-F.neuesKarte = S => A.nur || S.demo || S.einst.neu10 || !Object.values(S.tage).some(t => t.check) ? '' : `<section class="karte">${titel('Neu in der App', '<button type="button" class="textknopf" data-a="neuesWeg" style="min-height:40px;padding:0 2px;margin:-10px 0">Ausblenden</button>')}<div class="liste">${[['ruhe', 'Pause', 'Krank, Urlaub, Prüfungen: Der Plan wartet', 'pausen'], ['koerper', 'Körperkarte', 'Zeig genau, wo es wehtut', 'koerper'], ['trophaee', 'Testtag', 'Alle sechs Wochen, mit Ansage', 'testPlanen'], ['hockey', 'Balltechnik', 'Zehn Minuten mit Schläger und Ball', 'ball']].map(([i, t, u, a]) => `<button type="button" class="zeile" data-a="${a}"><span class="rund" style="width:40px;height:40px;background:var(--as);color:var(--at);border:0">${ic(i, 'k')}</span><span class="haupt"><b>${t}</b><small>${u}</small></span>${ic('weiter', 'k leise')}</button>`).join('')}</div></section>`;
-F.akt.neuesWeg = () => { Object.assign(A.S.einst, { neu10: 1, z: F.jetzt() }); F.sichern(); F.neu(); };
+/* Was seit der letzten Fassung dazukam. Je Fassung ein Merker, damit niemand etwas verpasst. */
+const NEUES = {
+  neu11: [['herz', 'Dein üblicher Bereich', 'Schraffiert siehst du, was bei dir normal ist', 'erholung'], ['ruhe', 'Schlafuhr und Schlafbilanz', 'Wann und wie lange du schläfst', 'erholung'], ['atem', 'Atemübung', '5 bis 15 Minuten, mit Stimme und Ton', 'atem']],
+  neu10: [['ruhe', 'Pause', 'Krank, Urlaub, Prüfungen: Der Plan wartet', 'pausen'], ['koerper', 'Körperkarte', 'Zeig genau, wo es wehtut', 'koerper'], ['trophaee', 'Testtag', 'Alle sechs Wochen, mit Ansage', 'testPlanen'], ['hockey', 'Balltechnik', 'Zehn Minuten mit Schläger und Ball', 'ball']]
+};
+F.neuesKarte = S => {
+  if (A.nur || S.demo || !Object.values(S.tage).some(t => t.check)) return ''; const L = Object.entries(NEUES).filter(([k]) => !S.einst[k]).flatMap(([, l]) => l); if (!L.length) return '';
+  return `<section class="karte">${titel('Neu in der App', '<button type="button" class="textknopf" data-a="neuesWeg" style="min-height:40px;padding:0 2px;margin:-10px 0">Ausblenden</button>')}<div class="liste">${L.map(([i, t, u, a]) => `<button type="button" class="zeile" data-a="${a}"><span class="rund" style="width:40px;height:40px;background:var(--as);color:var(--at);border:0">${ic(i, 'k')}</span><span class="haupt"><b>${t}</b><small>${u}</small></span>${ic('weiter', 'k leise')}</button>`).join('')}</div></section>`;
+};
+F.neuesGelesen = S => { Object.keys(NEUES).forEach(k => { S.einst[k] = 1; }); };
+F.akt.neuesWeg = () => { F.neuesGelesen(A.S); A.S.einst.z = F.jetzt(); F.sichern(); F.neu(); };
 F.akt.neuWeg = () => { Object.assign(A.S.einst, { neu: 9, z: F.jetzt() }); F.sichern(); F.neu(); };
 F.akt.ersteWeg = () => { Object.assign(A.S.einst, { erste: 1, neu: 9, z: F.jetzt() }); F.sichern(); F.neu(); };
 })();

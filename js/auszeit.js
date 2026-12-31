@@ -79,7 +79,7 @@ F.pausenKnoepfe = (S, d) => {
 /* eine Zeile, solange es in Schritten zurückgeht */
 F.schrittZeile = (S, d) => {
   const s = F.stufeAm(S, d); if (!s) return ''; if (s.schule) { const p = F.pauseAm(S, d); return `<p class="hinweis">${ic('info')}<span>Prüfungszeit bis ${F.dmittel(p.bis)}: Der Plan ist kleiner. Viel Erfolg!</span></p>`; }
-  const t = `<span class="schrittpunkte" aria-hidden="true">${Array.from({ length: s.alle }, (_, i) => `<i class="${i <= s.i ? 'an' : ''}"></i>`).join('')}</span><span class="waechst"><b>Nach der Pause, Schritt ${s.i + 1} von ${s.alle}</b><small>${esc(s.t)}</small></span>`; return A.nur ? `<div class="schritte">${t}</div>` : `<button type="button" class="schritte" data-a="wegAnsehen">${t}${ic('weiter', 'k')}</button>`;
+  const t = `<span class="schrittpunkte" aria-hidden="true">${Array.from({ length: s.alle }, (_, i) => `<i class="${i <= s.i ? 'an' : ''}"></i>`).join('')}</span><span class="waechst"><b>Nach der Pause, Schritt ${s.i + 1} von ${s.alle}</b><small>${esc(s.t)}</small></span>`; return A.nur ? `<div class="schrittzeile">${t}</div>` : `<button type="button" class="schrittzeile" data-a="wegAnsehen">${t}${ic('weiter', 'k')}</button>`;
 };
 /* am Tag nach der Probe: Wie war es? */
 F.nachspueren = (S, d) => { const p = F.letztePause(S); if (!p || A.nur) return ''; return p.ok ? `<p class="hinweis gruen">${ic('ok')}<span>Alles gut. Morgen geht es locker weiter.</span></p>` : `<div class="reihe" style="gap:8px"><button type="button" class="taste waechst" data-a="probeGut" data-x="${esc(p.id)}">Alles gut</button><button type="button" class="taste zweit waechst" data-a="nochNicht">Noch nicht</button></div>`; };

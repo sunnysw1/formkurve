@@ -46,7 +46,7 @@ F.FASSUNG = 1;
 F.leer = () => ({
   v: F.FASSUNG,
   profil: { name: '', jahr: null, groesse: null, gewicht: null, maxpuls: null, plan: 'bein', fall: 'A', lauf: true, laufAb: '', v: 2, start: F.montag(F.heute()), seit: '', ziel: '', zielD: '', zielS: 'sprint', basis: {}, tage: 6, z: 0 },
-  einst: { farbe: 'rosa', modus: 'hell', figur: '', ton: true, stimme: true, laut: false, erin: {}, kacheln: ['rp', 'hfv', 'bb', 'schritte'], supp: [...F.SUPP], gew: [...F.GEW], gewab: {}, gewv: F.GEWV, z: 0 },
+  einst: { farbe: 'rosa', modus: 'hell', figur: '', ton: true, stimme: true, laut: false, erin: {}, kacheln: ['rp', 'hfv', 'bb', 'schritte'], supp: [...F.SUPP], gew: [...F.GEW], gewab: {}, gewv: F.GEWV, bedarf: 480, atem: 5, z: 0 },
   tage: {}, einheiten: {}, tausch: {}, tests: {}, kurven: {}, termine: {}, steig: {}, wochen: {}, komm: {}, pausen: {}, stufen: {}, zyklus: {}, live: null
 });
 const obj = o => o && typeof o === 'object' && !Array.isArray(o) ? o : {};
@@ -67,7 +67,7 @@ F.heil = roh => {
     r[k] = obj(S[k]); Object.keys(r[k]).forEach(i => { if (!r[k][i] || typeof r[k][i] !== 'object') delete r[k][i]; });
   });
   ['tage', 'kurven'].forEach(k => Object.keys(r[k]).forEach(d => { if (!F.gueltig(d)) delete r[k][d]; }));
-  if (!['', 'dunkel', 'blond'].includes(r.einst.figur)) r.einst.figur = ''; r.einst.erin = obj(r.einst.erin);
+  if (!['', 'dunkel', 'blond'].includes(r.einst.figur)) r.einst.figur = ''; r.einst.erin = obj(r.einst.erin); if (!(r.einst.bedarf >= 420 && r.einst.bedarf <= 600)) r.einst.bedarf = 480; if (![5, 10, 15].includes(r.einst.atem)) r.einst.atem = 5;
   Object.keys(r.einheiten).forEach(i => { const e = r.einheiten[i]; if (!e.weg && !F.gueltig(e.d)) delete r.einheiten[i]; else e.id = i; });
   /* ältere Profile kennen ihren ersten Tag nicht: ab dem ersten Eintrag zählen, davor konnte nichts ausfallen */
   if (!r.profil.seit) { const e = [...Object.keys(r.tage), ...Object.keys(r.tausch), ...Object.values(r.einheiten).filter(x => !x.weg).map(x => x.d)].filter(F.gueltig).sort()[0]; if (e && F.gueltig(r.profil.start || '') && e > r.profil.start) r.profil.seit = e; }
@@ -108,6 +108,8 @@ F.streu = a => { if (a.length < 2) return null; const m = F.mittel(a); return Ma
 const werte = (S, k, bis, n) => F.reihe(S, k, bis, n).map(x => x.v).filter(v => v !== null);
 /* Dein Bereich: Mittel der 28 Tage davor, plus/minus eine Standardabweichung. Ab 7 Werten. */
 F.basis = (S, k, d) => { const a = werte(S, k, F.plus(d, -1), 28); if (a.length < 7) return null; const m = F.mittel(a), s = F.streu(a); return { m, s, u: m - s, o: m + s, n: a.length }; };
+/* ganze Zahlen, die wirklich im Bereich liegen: So passen Balken, Text und Ampel immer zusammen */
+F.grenzen = b => { const u = Math.ceil(b.u - 1e-9), o = Math.floor(b.o + 1e-9); return u <= o ? [u, o] : [Math.round(b.m), Math.round(b.m)]; };
 /* Mittel der 7 Tage davor. Ab 3 Werten. */
 F.m7 = (S, k, d) => { const a = werte(S, k, F.plus(d, -1), 7); return a.length >= 3 ? F.mittel(a) : null; };
 F.schnitt = (S, k, von, bis) => { const a = werte(S, k, bis, F.abstand(von, bis) + 1); return { m: F.mittel(a), n: a.length, sum: a.reduce((x, y) => x + y, 0) }; };
@@ -136,7 +138,7 @@ F.ampel = (S, d) => {
   const uhr = (grund, sanft) => { if (!nurUhr) return g.push({ f: 'gelb', t: grund }); uv = true; h.push(sanft + (t.uv ? ' Das ändert den Plan heute nicht.' : ' Das ist in dieser Woche normal und ändert deinen Plan nicht.')); };
   const unter = x => { const v = F.wert(S, 'hfv', x), b = F.basis(S, 'hfv', d); return v !== null && b ? v < b.u : null; };
   const hoch = x => { const v = F.wert(S, 'rp', x), m = F.m7(S, 'rp', x); return v !== null && m !== null ? v >= m + 5 : null; };
-  if (unter(d)) { const b = F.basis(S, 'hfv', d); if (unter(g1)) uhr('HFV seit 2 Tagen unter deinem Bereich (' + F.z(b.u) + ' bis ' + F.z(b.o) + ' ms)', 'HFV etwas niedriger.'); else h.push('HFV heute unter deinem Bereich. Morgen noch einmal schauen.'); }
+  if (unter(d)) { const b = F.basis(S, 'hfv', d); if (unter(g1)) uhr('HFV seit 2 Tagen unter deinem Bereich (' + F.grenzen(b).map(x => F.z(x)).join(' bis ') + ' ms)', 'HFV etwas niedriger.'); else h.push('HFV heute unter deinem Bereich. Morgen noch einmal schauen.'); }
   if (hoch(d)) { if (hoch(g1)) uhr('Ruhepuls seit 2 Tagen mindestens 5 über deinem Schnitt', 'Ruhepuls etwas höher.'); else h.push('Ruhepuls heute erhöht. Morgen noch einmal schauen.'); }
   if (typeof t.schlaf === 'number' && t.schlaf >= 390 && t.schlaf < 420) { if (g.length) g.push({ f: 'gelb', t: 'Schlaf knapp (' + F.dauer(t.schlaf) + ')' }); else h.push('Schlaf etwas knapp. Passt, solange du dich gut fühlst.'); }
   const f = g.some(x => x.f === 'rot') ? 'rot' : g.length ? 'gelb' : 'gruen';

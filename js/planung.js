@@ -98,7 +98,7 @@ F.akt.terminFertig = (el, id) => {
 };
 F.akt.terminWeg = (el, id) => { if (TB.sende) return TB.sende(id, null, el.closest('.blatt')); const S = A.S, t = S.termine[id]; S.termine[id] = { weg: 1, z: F.jetzt() }; F.planMerken(S); F.sichern(); F.zu(); F.neu(); F.meldung('Termin gelöscht', 'Zurückholen', () => { S.termine[id] = { ...t, z: F.jetzt() }; F.planMerken(S); F.sichern(); F.neu(); }); };
 /* ein einzelner Tag eines Wochentermins fällt aus */
-F.akt.terminAus = (el, id) => { const S = A.S, d = el.dataset.y, t = S.termine[id], alt = { ...t }; S.termine[id] = t.wt && t.wt.length ? { ...t, ohne: [...(t.ohne || []).filter(x => F.abstand(x, F.heute()) < 60), d], z: F.jetzt() } : { weg: 1, z: F.jetzt() }; F.planMerken(S); F.sichern(); F.neu(); F.meldung('Fällt aus', 'Zurück', () => { S.termine[id] = { ...alt, z: F.jetzt() }; F.planMerken(S); F.sichern(); F.neu(); }); };
+F.akt.terminAus = (el, id) => { const S = A.S, d = el.dataset.y, t = S.termine[id], alt = { ...t }; if (!t) return F.neu(); S.termine[id] = t.wt && t.wt.length ? { ...t, ohne: [...(t.ohne || []).filter(x => F.abstand(x, F.heute()) < 60), d], z: F.jetzt() } : { weg: 1, z: F.jetzt() }; F.planMerken(S); F.sichern(); F.neu(); F.meldung('Fällt aus', 'Zurück', () => { S.termine[id] = { ...alt, z: F.jetzt() }; F.planMerken(S); F.sichern(); F.neu(); }); };
 /* schon eingetragen? */
 F.terminDa = (S, d, t) => F.einheitenAm(S, d).find(e => e.t === t.id) || (t.a === 'hockey' && F.einheitenAm(S, d).find(e => e.art === 'hockey' && !e.t));
 F.terminkarte = (S, d) => {

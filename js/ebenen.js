@@ -17,7 +17,8 @@ addEventListener('popstate', () => {
 });
 F.wachen = wachen;
 
-/* ---------- Ebenen ---------- */
+/* ---------- Ebenen ----------
+   Was zuletzt aufgeht, liegt oben, auch wenn eine Seite aus einem Blatt heraus aufgeht. Alles darunter ist gesperrt (inert). */
 const ordnen = () => {
   const n = stapel.length; document.documentElement.classList.toggle('offen', n > 0);
   ['#seite', '#leiste', '#laeuft'].forEach(s => { const e = $(s); if (e) e.inert = n > 0; });
@@ -30,7 +31,7 @@ const oeffnen = (art, html, o = {}) => {
   if (ersetze) { const l = ersetze, y = l.rolle.scrollTop; l.b.innerHTML = html; Object.assign(l.o, o); beschriften(l.b); l.rolle.scrollTop = y; if (F.A.S) F.beleben(l.b, F.A.S); return l.b; }
   const h = document.createElement('div'), b = document.createElement('div'); h.className = art === 'blatt' ? 'schatten' : 'ebene ' + (o.klasse || ''); b.className = art === 'blatt' ? 'blatt' : 'innen'; b.innerHTML = html;
   b.setAttribute('role', 'dialog'); b.setAttribute('aria-modal', 'true'); b.tabIndex = -1; beschriften(b); if (o.daten) b.daten = o.daten; h.append(b); document.body.append(h);
-  const l = { h, b, o, art, rolle: art === 'blatt' ? b : h, zurueck: document.activeElement, neuwert: false }; stapel.push(l); ordnen(); einblenden(h); wachen();
+  const l = { h, b, o, art, rolle: art === 'blatt' ? b : h, zurueck: document.activeElement, neuwert: false }; stapel.push(l); h.style.zIndex = 40 + stapel.length; ordnen(); einblenden(h); wachen();
   if (art === 'blatt') { h.addEventListener('click', e => { if (e.target === h) F.schliessen(); }); ziehen(l); }
   b.focus({ preventScroll: true }); if (F.A.S) F.beleben(b, F.A.S); return b;
 };

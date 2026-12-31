@@ -67,7 +67,7 @@ auf.punkt = name => {
   F.blatt(`${kopf(esc(name), o ? misst ? 'Das misst die Uhr' : `An ${o.ja} von ${o.ja + o.nein} Tagen angetippt` : '')}
 ${o ? `<div class="karte">${titel(wer('Bei dir', 'Bei ihr'))}<div class="liste">${F.MESS.map(([k, n]) => reiheDu(k, n, o.w[k], M.art, S, name, M)).join('')}</div></div>` : ''}
 ${p ? `<div class="karte stapel">${titel('In Studien').replace('class="titelzeile"', 'class="titelzeile" style="margin:0"')}${Object.keys(s).length ? `<div class="estudie">${F.MESS.filter(([k]) => s[k]).map(([k, n]) => `<span>${studie(s[k], n)}<span><b>${n}</b> ${s[k][0] === 'x' ? 'uneinheitlich' : s[k][0] === 0 ? 'kaum Effekt' : (k === 'stress' ? s[k][0] > 0 ? 'weniger' : 'mehr' : s[k][0] > 0 ? 'besser' : 'schlechter') + (s[k][1] === 2 ? ', gut belegt' : ', erste Hinweise')}</span></span>`).join('')}</div>` : ''}<p>${esc(p.t)}</p><div class="stapel eng"><p class="klein fett">Quellen</p>${Q.map(q => `<a class="equelle" href="https://doi.org/${q[1]}" target="_blank" rel="noopener noreferrer"><span><b>${esc(q[0])}${q[3] ? '' : '*'}</b> ${esc(q[2])}</span>${ic('weiter', 'k leise')}</a>`).join('')}${Q.some(q => !q[3]) ? '<p class="mini leise">* Hier lag nur die Kurzfassung vor.</p>' : ''}</div></div>` : '<p class="hinweis">Zu eigenen Punkten gibt es hier keine Studien.</p>'}
-<p class="klein leise">Ein Zusammenhang ist noch keine Ursache.</p>`, { name: 'punkt' });
+${name === F.ATEMPUNKT && !A.nur && !F.stapel.some(l => l.o.name === 'atem') ? '<button type="button" class="taste zweit" data-a="atem">Atemübung starten</button>' : ''}<p class="klein leise">Ein Zusammenhang ist noch keine Ursache.</p>`, { name: 'punkt' });
 };
 F.akt.punkt = (el, n) => auf.punkt(n);
 

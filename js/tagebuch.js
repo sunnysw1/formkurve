@@ -45,6 +45,7 @@ const Q = F.QUELLEN = {
   whitworth: ['Whitworth-Turner 2017', '10.1080/17461391.2017.1346147', '11 junge Fußballer', 1],
   finucane: ['Finucane 2021', '10.1186/s13063-021-05831-3', 'Online-Versuch, 991 Menschen', 1],
   laborde: ['Laborde 2019', '10.3390/jcm8020193', '64 junge Erwachsene', 1],
+  you: ['You 2021', '10.3390/ijerph182312478', '59 junge Erwachsene, EKG', 1],
   labordeR: ['Laborde 2022', '10.1016/j.neubiorev.2022.104711', 'Übersicht, 223 Studien', 0],
   fincham: ['Fincham 2023', '10.1038/s41598-022-27247-y', 'Übersicht, 12 Versuche', 1],
   ding: ['Ding 2022', '10.1016/j.sleep.2021.12.007', 'Übersicht, 53 Studien', 0],
@@ -117,8 +118,8 @@ const P = [
     t: 'Zehn Minuten warmes Wasser ein bis zwei Stunden vor dem Schlafen hilft beim Einschlafen. Junge Fußballer schliefen nach einer warmen Dusche 7 Minuten schneller ein.' }],
   ['abend', 'Vor dem Schlafen gelesen', { k: 'Gelesen', abend: 1, st: { schlaf: [1, 1] }, q: ['finucane'],
     t: 'In einem Online-Versuch schliefen mit Buch 42 von 100 Menschen besser, ohne Buch 28 von 100. Das ist ihre eigene Einschätzung, gemessen wurde nicht.' }],
-  ['abend', 'Atemübung oder Entspannung', { abend: 1, st: { schlaf: [1, 1], erholung: [1, 2], stress: [1, 2] }, q: ['laborde', 'labordeR', 'fincham'],
-    t: '15 Minuten langsam atmen am Abend brachte nach 30 Tagen besseren Schlaf und eine höhere HFV in der Nacht als Zeit am Handy. Zwölf Versuche zeigen etwas weniger Stress.' }],
+  ['abend', 'Atemübung oder Entspannung', { abend: 1, st: { schlaf: [1, 1], erholung: [1, 2], stress: [1, 2] }, q: ['laborde', 'you', 'labordeR', 'fincham'],
+    t: '15 Minuten langsam atmen am Abend brachte nach 30 Tagen besseren Schlaf und eine höhere HFV in der Nacht als Zeit am Handy. Zwölf Versuche zeigen etwas weniger Stress. Solange man so atmet, steigt die HFV, nach 5 Minuten so gut wie nach 20.' }],
   ['abend', 'Woanders geschlafen', { abend: 1, st: { schlaf: [-1, 2] }, q: ['ding'],
     t: 'In der ersten Nacht an einem fremden Ort schläft man kürzer und unruhiger. Ab der zweiten Nacht ist es fast wie sonst.' }],
 
