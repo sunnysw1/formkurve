@@ -12,7 +12,9 @@ F.kalenderText = (S, zeit) => {
   /* diese Woche und die sieben danach; das Abo rückt von selbst weiter */
   const erste = Math.max(1, F.planwoche(S, F.heute())), letzte = Math.min(erste + 7, F.wochenzahl(S));
   for (let i = (erste - 1) * 7; i < letzte * 7; i++) {
-    const d = F.plus(P.start, i), u = F.einheit(S, d, true); if (!u || !u.zaehlt) continue; o.push('BEGIN:VEVENT', 'UID:' + kurz(d) + '@formkurve', 'DTSTAMP:' + stempel);
+    const d = F.plus(P.start, i), u = F.einheit(S, d, true), sz = F.schlenzAm && F.schlenzAm(S, d);
+    if (sz) o.push('BEGIN:VEVENT', 'UID:schlenz' + kurz(d) + '@formkurve', 'DTSTAMP:' + stempel, 'DTSTART;VALUE=DATE:' + kurz(d), 'DTEND;VALUE=DATE:' + kurz(F.plus(d, 1)), 'TRANSP:TRANSPARENT', 'SUMMARY:Schlenztechnik', 'DESCRIPTION:' + sauber(sz.min + ' min\nWoche ' + sz.w + ': ' + F.SCHLENZPLAN[P.plan].wochen[sz.w - 1].t), 'END:VEVENT');
+    if (!u || !u.zaehlt) continue; o.push('BEGIN:VEVENT', 'UID:' + kurz(d) + '@formkurve', 'DTSTAMP:' + stempel);
     if (Z) { const [h, m] = Z.split(':').map(Number), a = F.datum(d); a.setHours(h, m, 0, 0); o.push('DTSTART:' + utc(a), 'DTEND:' + utc(new Date(+a + u.min * 60000))); } else o.push('DTSTART;VALUE=DATE:' + kurz(d), 'DTEND;VALUE=DATE:' + kurz(F.plus(d, 1)), 'TRANSP:TRANSPARENT');
     o.push('SUMMARY:' + sauber(u.n + (u.opt ? ' (freiwillig)' : '')), 'DESCRIPTION:' + sauber([u.minT + ' min', u.art === 'schwimmen' ? F.schwimmsatz(u.k, u.m, u.x).kurz : u.k === 'laufstufe' ? F.stufeText(u.x.stufe || 0) : u.x && u.x.r ? F.reiheText(u) : u.zone ? 'Zone ' + u.zone + ', ' + F.ZONEN[u.zone][2].toLowerCase() : u.ueb ? u.ueb.length + ' Übungen' : '', 'Die zweite Option und alle Details stehen in der App.'].filter(Boolean).join('\n')));
     if (Z) o.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:-PT30M', 'DESCRIPTION:' + sauber(u.n), 'END:VALARM'); o.push('END:VEVENT');

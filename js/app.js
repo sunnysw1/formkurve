@@ -3,10 +3,10 @@
 'use strict';
 const F = globalThis.F, A = F.A, { $, $$ } = F.form, auf = F.auf;
 
-F.STAND = 'Probeversion 11 vom 31.12.2026';
+F.STAND = 'Probeversion 12 vom 2.1.2027';
 /* ---------- Gestaltung ---------- */
 F.thema = () => {
-  const E = A.S ? A.S.einst : { farbe: 'rosa', modus: 'hell' }, r = document.documentElement; r.dataset.farbe = F.FARBEN[E.farbe] ? E.farbe : 'rosa'; r.dataset.modus = E.modus === 'dunkel' ? 'dunkel' : 'hell'; F.hintergrund(); F.umkleiden();
+  const E = A.S ? A.S.einst : { farbe: 'rosa', modus: 'hell' }, r = document.documentElement; r.dataset.farbe = F.FARBEN[E.farbe] ? E.farbe : 'rosa'; r.dataset.modus = F.MODI[E.modus] && E.modus !== 'hell' ? 'dunkel' : 'hell'; if (E.modus === 'studio') r.dataset.look = 'studio'; else delete r.dataset.look; F.hintergrund(); F.umkleiden();
   const m = $('meta[name=theme-color]'); if (m) m.content = getComputedStyle(r).getPropertyValue('--b1').trim();
 };
 
@@ -71,7 +71,7 @@ const dienst = () => {
   D.addEventListener('controllerchange', () => { if (neu) location.reload(); }); D.ready.then(() => setTimeout(vorrat, 5000)).catch(() => {});
 };
 /* Bewegungsbilder des eigenen Plans nach und nach holen, damit sie auch im Keller ohne Netz laufen */
-const vorrat = async () => { const c = navigator.connection; if (!A.S || (c && c.saveData) || !navigator.onLine) return; const v = F.variante(A.S), l = [...Object.keys(F.SCHLEIFE), ...Object.keys(F.UEB[A.S.profil.plan]).filter(k => F.BILD[k]).map(k => 'ue/' + k)]; for (const k of l) { try { await fetch(`bilder/${k}_${v}.webp`); } catch (e) { return; } await new Promise(r => setTimeout(r, 120)); } };
+const vorrat = async () => { const c = navigator.connection; if (!A.S || (c && c.saveData) || !navigator.onLine) return; const v = F.variante(A.S), l = [...Object.keys(F.SCHLEIFE), ...Object.keys(F.UEB[A.S.profil.plan]).filter(k => F.BILD[k]).map(k => 'ue/' + k), ...(F.schlenzAn(A.S) ? Object.keys(F.SZBILD || {}).map(k => 'sz/' + k) : [])]; for (const k of l) { try { await fetch(`bilder/${k}_${v}.webp`); } catch (e) { return; } await new Promise(r => setTimeout(r, 120)); } };
 /* In Claude lädt eine neue Fassung offene Seiten neu: angefangene Eingaben kommen danach wieder */
 const merken = () => {
   const l = F.stapel[F.stapel.length - 1], o = { tab: A.tab }; if (!F.geraet.fest() && A.S && !A.nur) { const { freigabe, ...r } = A.S; Object.assign(o, { S: r, pid: A.pid, profile: F.geraet.profile() }); }

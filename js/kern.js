@@ -47,7 +47,7 @@ F.leer = () => ({
   v: F.FASSUNG,
   profil: { name: '', jahr: null, groesse: null, gewicht: null, maxpuls: null, plan: 'bein', fall: 'A', lauf: true, laufAb: '', v: 2, start: F.montag(F.heute()), seit: '', ziel: '', zielD: '', zielS: 'sprint', basis: {}, tage: 6, z: 0 },
   einst: { farbe: 'rosa', modus: 'hell', figur: '', ton: true, stimme: true, laut: false, erin: {}, kacheln: ['rp', 'hfv', 'bb', 'schritte'], supp: [...F.SUPP], gew: [...F.GEW], gewab: {}, gewv: F.GEWV, bedarf: 480, atem: 5, z: 0 },
-  tage: {}, einheiten: {}, tausch: {}, tests: {}, kurven: {}, termine: {}, steig: {}, wochen: {}, komm: {}, pausen: {}, stufen: {}, zyklus: {}, live: null
+  tage: {}, einheiten: {}, tausch: {}, tests: {}, kurven: {}, termine: {}, steig: {}, wochen: {}, komm: {}, pausen: {}, stufen: {}, schlenz: {}, zyklus: {}, live: null
 });
 const obj = o => o && typeof o === 'object' && !Array.isArray(o) ? o : {};
 F.heil = roh => {
@@ -63,10 +63,10 @@ F.heil = roh => {
   if (!['', 'feld', 'laufen', 'triathlon'].includes(r.profil.ziel)) r.profil.ziel = ''; if (!F.gueltig(r.profil.zielD || '')) r.profil.zielD = ''; if (!F.gueltig(r.profil.seit || '')) r.profil.seit = ''; r.profil.basis = obj(r.profil.basis); r.profil.tage = F.klemm(+r.profil.tage || 6, 3, 6); r.zyklus = obj(S.zyklus);
   ['kacheln', 'supp', 'gew'].forEach(k => { if (!Array.isArray(r.einst[k])) r.einst[k] = L.einst[k]; });
   F.auswahlHeilen(r.einst, S.einst && typeof S.einst === 'object' ? S.einst.gewv : F.GEWV);
-  ['tage', 'einheiten', 'tausch', 'tests', 'kurven', 'termine', 'steig', 'wochen', 'komm', 'pausen', 'stufen'].forEach(k => {
+  ['tage', 'einheiten', 'tausch', 'tests', 'kurven', 'termine', 'steig', 'wochen', 'komm', 'pausen', 'stufen', 'schlenz'].forEach(k => {
     r[k] = obj(S[k]); Object.keys(r[k]).forEach(i => { if (!r[k][i] || typeof r[k][i] !== 'object') delete r[k][i]; });
   });
-  ['tage', 'kurven'].forEach(k => Object.keys(r[k]).forEach(d => { if (!F.gueltig(d)) delete r[k][d]; }));
+  ['tage', 'kurven'].forEach(k => Object.keys(r[k]).forEach(d => { if (!F.gueltig(d)) delete r[k][d]; })); Object.keys(r.schlenz).forEach(k => { if (!F.gueltig(k) && !['an', 'tage', 'woche'].includes(k)) delete r.schlenz[k]; });
   if (!['', 'dunkel', 'blond'].includes(r.einst.figur)) r.einst.figur = ''; r.einst.erin = obj(r.einst.erin); if (!(r.einst.bedarf >= 420 && r.einst.bedarf <= 600)) r.einst.bedarf = 480; if (![5, 10, 15].includes(r.einst.atem)) r.einst.atem = 5;
   Object.keys(r.einheiten).forEach(i => { const e = r.einheiten[i]; if (!e.weg && !F.gueltig(e.d)) delete r.einheiten[i]; else e.id = i; });
   /* ältere Profile kennen ihren ersten Tag nicht: ab dem ersten Eintrag zählen, davor konnte nichts ausfallen */

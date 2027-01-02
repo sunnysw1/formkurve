@@ -53,6 +53,7 @@ F.neuKarte = S => A.nur || S.demo || S.einst.neu >= 9 || !F.eigenstaendig || !gl
 /* Was seit der letzten Fassung dazugekommen ist: einmal zeigen, bis sie es ausblendet */
 /* Was seit der letzten Fassung dazukam. Je Fassung ein Merker, damit niemand etwas verpasst. */
 const NEUES = {
+  neu12: [['hockey', 'Schlenztechnik', 'Zwölf Wochen mit Filmen und Ansage', 'schlenz'], ['licht', 'Look „Studio“', 'Dunkel, mit Licht in deiner Farbe', 'einstellungen']],
   neu11: [['herz', 'Dein üblicher Bereich', 'Schraffiert siehst du, was bei dir normal ist', 'erholung'], ['ruhe', 'Schlafuhr und Schlafbilanz', 'Wann und wie lange du schläfst', 'erholung'], ['atem', 'Atemübung', '5 bis 15 Minuten, mit Stimme und Ton', 'atem']],
   neu10: [['ruhe', 'Pause', 'Krank, Urlaub, Prüfungen: Der Plan wartet', 'pausen'], ['koerper', 'Körperkarte', 'Zeig genau, wo es wehtut', 'koerper'], ['trophaee', 'Testtag', 'Alle sechs Wochen, mit Ansage', 'testPlanen'], ['hockey', 'Balltechnik', 'Zehn Minuten mit Schläger und Ball', 'ball']]
 };

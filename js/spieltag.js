@@ -11,7 +11,7 @@ F.uhrMin = minuten; F.minUhr = uhr;
 F.spieleAm = (S, d) => F.termineAm(S, d).filter(t => t.spiel).sort((a, b) => (minuten(a.uhr) ?? 9999) - (minuten(b.uhr) ?? 9999));
 
 /* ---------- Aufwärmen: drei Teile wie im Hockey-Programm von Barboza 2019: in Gang kommen, bewegen und stabilisieren, Hockey ---------- */
-const X = {
+const X = F.WARM = {
   los: ['Locker laufen', 'Ruhig anfangen, gern mit dem Ball am Schläger.', 'laufen'],
   huefte: ['Knie heben, Hüfte öffnen', 'Im Gehen: Knie hoch, nach außen drehen, absetzen. Im Wechsel.', 'gehen'],
   hinge: ['Hüftbeugen', 'Po nach hinten, Rücken bleibt lang.', 'hinge'],

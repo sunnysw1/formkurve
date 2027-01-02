@@ -27,7 +27,7 @@ F.testStand = S => { const h = F.heute(), l = ALLE.flatMap(a => F.testReihe(S, a
 F.testTage = (S, n = 3, weit = 14) => {
   const h = F.heute(), L = []; for (let i = 0; i < weit; i++) {
     const d = F.plus(h, i), w = F.planwoche(S, d), T = F.termineAm(S, d), u = F.einheit(S, d, true); if (w < 1 || !u || u.rennen || F.erledigt0(S, d) || F.vollePause(S, d) || F.stufeAm(S, d) || T.some(t => t.lauf || t.zu) || [1, 2].some(j => F.termineAm(S, F.plus(d, j)).some(t => t.spiel))) continue;
-    const g = F.einheit(S, F.plus(d, -1), true), gT = F.termineAm(S, F.plus(d, -1)), wi = F.wi(S, w); if (['rennen', 'ruhig'].includes(wi.typ)) continue; let c = i * .12; if (g && F.HART.includes(g.k)) c += 1.5; if (gT.some(t => t.spiel)) c += 2.5; else if (gT.some(t => t.lauf)) c += 1.5; if (g && g.k === 'ruhe' && !gT.length) c -= .6; c += F.HART.includes(u.k) && u.art !== 'kraft' ? -.8 : u.k === 'ruhe' ? 1 : 0; if (F.wt(d) > 4) c -= .3; if (wi.typ === 'leicht') c -= .8; L.push({ d, c, statt: u.k === 'ruhe' ? '' : u.n });
+    const g = F.einheit(S, F.plus(d, -1), true), gT = F.termineAm(S, F.plus(d, -1)), wi = F.wi(S, w); if (['rennen', 'ruhig'].includes(wi.typ)) continue; let c = i * .12; if (g && F.HART.includes(g.k)) c += 1.5; if (gT.some(t => t.spiel)) c += 2.5; else if (gT.some(t => t.lauf)) c += 1.5; if (g && g.k === 'ruhe' && !gT.length) c -= .6; c += F.HART.includes(u.k) && u.art !== 'kraft' ? -.8 : u.k === 'ruhe' ? 1 : 0; if (T.some(t => t.schlenz)) c += 1.2; if (gT.some(t => t.schlenz)) c += .5; if (F.wt(d) > 4) c -= .3; if (wi.typ === 'leicht') c -= .8; L.push({ d, c, statt: u.k === 'ruhe' ? '' : u.n });
   } return L.sort((a, b) => a.c - b.c).slice(0, n).sort((a, b) => a.d < b.d ? -1 : 1);
 };
 F.erledigt0 = (S, d) => F.einheitenAm(S, d).some(F.zaehltE);

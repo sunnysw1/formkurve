@@ -28,7 +28,7 @@ F.TERMINE = {
   hockey: { n: 'Hockeytraining', a: 'hockey', min: 90, rpe: 6, lauf: 1 }, spiel: { n: 'Hockeyspiel', a: 'hockey', min: 70, rpe: 8, lauf: 1, spiel: 1 }, halle: { n: 'Hallenhockey', a: 'hockey', min: 75, rpe: 7, lauf: 1 }, turnier: { n: 'Turnier', a: 'hockey', min: 120, rpe: 8, lauf: 1, spiel: 1 },
   schulsport: { n: 'Schulsport', a: 'sonst', min: 60, rpe: 4 }, physio: { n: 'Physio', a: 'mobil', min: 30, rpe: 1 }, eigen: { n: 'Eigener Termin', a: 'sonst', min: 60, rpe: 4 }, frei: { n: 'Tag frei halten', min: 0, rpe: 0, zu: 1 }
 };
-F.termineAm = (S, d) => { const p = F.vollePause(S, d); return p ? [{ id: 'pause', ...F.TERMINE.frei, art: 'frei', pause: p.art }] : alleTermine(S, d); };
+F.termineAm = (S, d) => { const p = F.vollePause(S, d); if (p) return [{ id: 'pause', ...F.TERMINE.frei, art: 'frei', pause: p.art }]; const L = alleTermine(S, d), s = F.schlenzAm && F.schlenzAm(S, d); return s ? [...L, s].sort((a, b) => b.rpe * b.min - a.rpe * a.min) : L; };
 const alleTermine = F.termineRoh = (S, d) => Object.entries(S.termine || {}).filter(([, t]) => !t.weg && F.TERMINE[t.art] && (Array.isArray(t.wt) && t.wt.length ? t.wt.includes(F.wt(d)) && !(t.von && d < t.von) && !(t.bis && d > t.bis) && !(t.ohne || []).includes(d) : t.d === d)).map(([id, t]) => ({ id, ...F.TERMINE[t.art], ...t, n: t.n || F.TERMINE[t.art].n })).sort((a, b) => b.rpe * b.min - a.rpe * a.min);
 
 /* ---------- Phasen: welche Woche ist was ---------- */
@@ -161,7 +161,7 @@ const TAG = {
 const LAUF = F.LAUF = [...DAUER, ...FLOTT, 'koppel'], KRAFT = ['haupt', 'zusatz', 'erhalt'], SCHNELL = F.SCHNELL = [...FLOTT, 'rad_int', 'rad_tempo', 'schwimm_tempo'];
 /* hart = braucht danach Erholung; schwer = nicht in den zwei Tagen vor einem Spiel */
 const HART = F.HART = ['haupt', 'zusatz', 'koppel', 'rad_lang', 'lauf_lang', 'lauf_tempo', 'lauf_lint', 'lauf_int', 'lauf_huegel', 'sprint', 'rad_int', 'rad_tempo', 'testtag'], SCHWER = F.SCHWER = ['haupt', 'zusatz', 'lauf_lint', 'lauf_int', 'lauf_huegel', 'rad_int', 'athletik', 'testtag'];
-const tagArt = (S, d) => { const T = F.termineAm(S, d); return { spiel: T.some(t => t.spiel), zu: T.some(t => t.zu), pause: (T.find(t => t.pause) || {}).pause || '', hockey: T.some(t => t.lauf && !t.spiel), sport: T.some(t => t.rpe >= 4) }; };
+const tagArt = (S, d) => { const T = F.termineAm(S, d); return { spiel: T.some(t => t.spiel), zu: T.some(t => t.zu), pause: (T.find(t => t.pause) || {}).pause || '', hockey: T.some(t => t.lauf && !t.spiel), sport: T.some(t => t.rpe >= 4), technik: T.some(t => t.schlenz) }; };
 F.verteile = (S, mo, L, fest = [], hoechstens = S.profil.tage || 6) => {
   const D = Array.from({ length: 9 }, (_, i) => tagArt(S, F.plus(mo, i))), max0 = F.klemm(hoechstens, 2, 6), p = Array(7).fill(null);
   const ab = fest.length; let offen = L.slice(); for (let i = 0; i < ab; i++) { p[i] = fest[i]; const j = offen.findIndex(e => fest[i] && e[0] === fest[i][0]); if (j >= 0) offen.splice(j, 1); }
@@ -173,7 +173,7 @@ F.verteile = (S, mo, L, fest = [], hoechstens = S.profil.tage || 6) => {
   /* fester Teil des Preises hängt nur vom Tag ab, der Rest von den Nachbarn */
   const fix = (k, i) => {
     if (i < ab || p[i] || D[i].spiel || D[i].zu || (vor(i) && (k === 'schwimm_tempo' || !/^schwimm|^rad_locker$|^aktiv$/.test(k))) || (vor2(i) && SCHWER.includes(k)) || (D[i].hockey && !(/^schwimm|^rad_locker$/.test(k) || KRAFT.includes(k)))) return null;
-    let c = (TAG[k] || TAG.rad_grund)[i]; if (D[i].hockey) c += k === 'haupt' ? 1.6 : KRAFT.includes(k) ? 1 : .5; if (i && D[i - 1].spiel && HART.includes(k)) c += 2.5; if (D[i].sport && !D[i].hockey && HART.includes(k)) c += .8;
+    let c = (TAG[k] || TAG.rad_grund)[i]; if (D[i].hockey) c += k === 'haupt' ? 1.6 : KRAFT.includes(k) ? 1 : .5; if (i && D[i - 1].spiel && HART.includes(k)) c += 2.5; if (D[i].sport && !D[i].hockey && HART.includes(k)) c += D[i].technik ? 1.3 : .8;
     for (const j of [i - 1, i + 1]) if (j >= 0 && j < 7 && (D[j].hockey || D[j].spiel)) c += (HART.includes(k) ? .8 : 0) + (LAUF.includes(k) ? 1.2 : 0); return c;
   };
   const nachbar = (k, i) => { let c = 0; for (const j of [i - 1, i + 1]) if (j >= 0 && j < 7 && p[j]) { const q = p[j][0]; if (q === k) c += 3; if (LAUF.includes(k) && LAUF.includes(q)) c += 2; if (/^schwimm/.test(k) && /^schwimm/.test(q)) c += 1.5; if (HART.includes(k) && HART.includes(q)) c += .7; if (SCHNELL.includes(k) && SCHNELL.includes(q)) c += 1; if ((k === 'athletik' && KRAFT.includes(q)) || (q === 'athletik' && KRAFT.includes(k))) c += .8; } return c; };
@@ -181,15 +181,15 @@ F.verteile = (S, mo, L, fest = [], hoechstens = S.profil.tage || 6) => {
   const M = offen.length, weg = j => 14 - j + (j < max0 ? 2.5 : 0), tage = offen.map(e => Array.from({ length: 7 }, (_, i) => [i, fix(e[0], i)]).filter(x => x[1] !== null).sort((a, b) => a[1] - b[1]));
   const grenze = Array.from({ length: M + 1 }, (_, n) => { const sp = []; let alle = 0; for (let j = n; j < M; j++) { alle += weg(j); if (tage[j].length) sp.push(weg(j) - tage[j][0][1]); } sp.sort((a, b) => b - a); return Array.from({ length: 8 }, (_, r) => alle - sp.slice(0, r).reduce((a, b) => a + Math.max(0, b), 0)); });
   let best = 1e9, wahl = null; const voll0 = p.filter((_, i) => i < ab && belegt(i)).length, max = Math.min(max0, voll0 + Math.ceil((7 - ab) * max0 / 7));
-  const leer = () => { let n = 0; for (let i = 0; i < 7; i++) if (!belegt(i) && !D[i].hockey && !D[i].spiel) n++; return n; };
+  const leer = () => { let n = 0; for (let i = 0; i < 7; i++) if (!belegt(i) && !D[i].hockey && !D[i].spiel && !D[i].technik) n++; return n; };
   const suche = (n, c, z) => {
     if (c + grenze[n][Math.max(0, max - z)] - .3 >= best) return;
-    if (n === M || z >= max) { let c2 = c; for (let j = n; j < M; j++) c2 += weg(j); if (leer() < 1) c2 += 30; else if (!belegt(6) && !D[6].hockey && !D[6].spiel) c2 -= .3; if (c2 < best) { best = c2; wahl = p.slice(); } return; }
+    if (n === M || z >= max) { let c2 = c; for (let j = n; j < M; j++) c2 += weg(j); if (leer() < 1) c2 += 30; else if (!belegt(6) && !D[6].hockey && !D[6].spiel && !D[6].technik) c2 -= .3; if (c2 < best) { best = c2; wahl = p.slice(); } return; }
     const k = offen[n][0]; for (const [i, f] of tage[n]) if (!p[i] && darf(k, i)) { const q = f + nachbar(k, i); p[i] = offen[n]; suche(n + 1, c + q, z + 1); p[i] = null; }
     suche(n + 1, c + weg(n), z);
   };
   suche(0, 0, voll0); const r = wahl || p, frei = []; for (let i = ab; i < 7; i++) if (!r[i]) { if (D[i].spiel) r[i] = ['ruhe', 0, { spiel: 1 }]; else if (D[i].hockey) r[i] = ['ruhe', 0, { hockey: 1 }]; else if (D[i].zu) r[i] = ['ruhe', 0, D[i].pause ? { pause: D[i].pause } : { zu: 1 }]; else frei.push(i); }
-  const pause = r.some(x => x && x[0] === 'ruhe' && !x[2].spiel && !x[2].hockey), letzter = frei[frei.length - 1]; frei.forEach(i => { r[i] = !pause && i === letzter ? ['ruhe', 0, {}] : ['gehen', 40, {}]; });
+  const pause = r.some((x, i) => x && x[0] === 'ruhe' && !x[2].spiel && !x[2].hockey && !D[i].technik), letzter = frei.filter(i => !D[i].technik).pop() ?? frei[frei.length - 1]; frei.forEach(i => { r[i] = !pause && i === letzter ? ['ruhe', 0, {}] : ['gehen', 40, {}]; });
   return r;
 };
 /* Kein Lauf ist mehr als 10 % länger als der längste der letzten 30 Tage, soweit Läufe eingetragen sind */
@@ -226,7 +226,7 @@ const sollGewaehlt = (S, v) => sollVon(v.p.map((x, i) => { const d = F.plus(v.mo
 
 /* ---------- Eine Woche des Plans, mit Gedächtnis ---------- */
 const speicher = new WeakMap();
-const zeichen = S => { let a = 0, b = 0, c = 0, n = 0; for (const i in S.einheiten) { const e = S.einheiten[i]; n++; a += e.z || 0; b += (e.min || 0) + (e.rpe || 0) * 7 + (e.schmerz || 0) * 31 + (e.weg ? 3 : 0); } for (const i in S.tage) { const t = S.tage[i]; n++; c += (t.z || 0) + (t.check ? 1 : 0) + (t.schmerz || 0) * 13 + (t.beine || 0) + (t.be || 0) * 5; } for (const i in S.tausch) { const t = S.tausch[i]; n++; b += (t.z || 0) + (t.weg ? 1 : 2) + (t.o || 0); } const P = S.profil; return [F.heute(), n, a, b, c, P.plan, P.fall, P.ziel, P.zielD, P.zielS, P.start, P.lauf, P.laufAb, P.tage, P.basisD, JSON.stringify(P.basis || 0), JSON.stringify(S.termine || 0), JSON.stringify(S.wochen || 0).length, JSON.stringify(S.steig && S.steig.lauf || 0), JSON.stringify(S.pausen || 0), JSON.stringify(S.stufen || 0)].join('|'); };
+const zeichen = S => { let a = 0, b = 0, c = 0, n = 0; for (const i in S.einheiten) { const e = S.einheiten[i]; n++; a += e.z || 0; b += (e.min || 0) + (e.rpe || 0) * 7 + (e.schmerz || 0) * 31 + (e.weg ? 3 : 0); } for (const i in S.tage) { const t = S.tage[i]; n++; c += (t.z || 0) + (t.check ? 1 : 0) + (t.schmerz || 0) * 13 + (t.beine || 0) + (t.be || 0) * 5; } for (const i in S.tausch) { const t = S.tausch[i]; n++; b += (t.z || 0) + (t.weg ? 1 : 2) + (t.o || 0); } const P = S.profil; return [F.heute(), n, a, b, c, P.plan, P.fall, P.ziel, P.zielD, P.zielS, P.start, P.lauf, P.laufAb, P.tage, P.basisD, JSON.stringify(P.basis || 0), JSON.stringify(S.termine || 0), JSON.stringify(S.wochen || 0).length, JSON.stringify(S.steig && S.steig.lauf || 0), JSON.stringify(S.pausen || 0), JSON.stringify(S.stufen || 0), JSON.stringify(S.schlenz || 0)].join('|'); };
 F.zw = (S, w) => {
   let M = speicher.get(S); const s = zeichen(S); if (!M || M.s !== s) { M = { s, w: new Map() }; speicher.set(S, M); } w = Math.max(1, w); if (M.w.has(w)) return M.w.get(w);
   const mo = F.plus(S.profil.start, (w - 1) * 7), wi = F.wi(S, w), heute = F.heute(), jetzt = F.montag(heute), alt = (S.wochen || {})[mo], lage = F.wocheLage(S, mo); let lv = 0, urteil = null;

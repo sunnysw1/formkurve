@@ -148,12 +148,15 @@ button.chip{min-height:44px;padding:8px 16px;font-size:15px}
 .zeile .haken{width:21px;height:21px;border-radius:50%;display:grid;place-items:center;flex:none;background:var(--gruen);color:#fff}.zeile .haken .ic{width:12px;height:12px;stroke-width:3}
 .zeile .haken.offen{background:none;border:2px solid var(--spur);color:transparent}
 .zeile .haken.aus{background:var(--spur);color:var(--leise)}
+.dreizahl>div{flex:none}@media(max-width:400px){.dreizahl{align-items:flex-start}.dreizahl .zahl small{display:block;margin:2px 0 0}}
 .streifen{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
 .streifen button,.streifen>div{display:grid;justify-items:center;gap:5px;padding:8px 0;border-radius:16px;font-size:13px;font-weight:560;color:var(--leise);min-height:66px;align-content:center}
 .streifen .ball{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--s) 11%,transparent);color:var(--st)}
 .streifen .ball .ic{width:15px;height:15px}
 .streifen .fertig .ball{background:var(--s);color:#fff}
 .streifen .jetzt{background:var(--as);color:var(--at)}
+/* Punkt an Tagen mit Schlenztechnik */
+.streifen .dazu .ball{position:relative}.streifen .dazu .ball::after,.dazutext i{content:"";width:9px;height:9px;border-radius:50%;background:var(--a);box-shadow:0 0 0 2px var(--fest)}.streifen .dazu .ball::after{position:absolute;right:-3px;top:-2px}.dazutext{display:flex;align-items:center;gap:8px;margin-top:8px}
 
 /* ---------- Umschalter, Auswahl ---------- */
 .seg{display:flex;background:var(--karte2);border:1px solid var(--rand);border-radius:99px;padding:4px;gap:2px}
@@ -573,3 +576,62 @@ body:has(.sperre) #meldung{visibility:hidden;pointer-events:none;transition:none
 .atemkreis>div{position:relative}.atemkreis b{display:block;font-size:26px;line-height:1.1;font-weight:730;letter-spacing:-.02em}.atemkreis span{display:block;min-height:1.35em;font-size:20px;font-weight:640;color:var(--leise)}
 .atemkreis.ruht{width:96px}.atemkreis.ruht>i{inset:0;animation:atmen 10s ease-in-out infinite}@keyframes atmen{0%,100%{transform:scale(.55)}40%{transform:scale(1)}}
 .atemok{width:78px;height:78px;border-radius:50%;display:grid;place-items:center;background:var(--gruen-f)}.leerbild .atemok .ic{color:var(--gruen-t);width:38px;height:38px;stroke-width:2.4}
+
+/* ---------- Schlenztechnik: Film mit Schildern ---------- */
+.szbuehne{position:relative;overflow:hidden;border-radius:26px;aspect-ratio:4/3;background:linear-gradient(180deg,#0c1c28,#16394a);isolation:isolate}
+.szbuehne canvas{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .4s}.szbuehne.da canvas{opacity:1}
+.szbuehne::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.10),inset 0 1px 0 rgba(255,255,255,.18),inset 0 -40px 70px rgba(4,10,18,.35)}
+.szbuehne.ohne::before{content:"Der Film lädt beim nächsten Mal mit Internet.";position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;font-size:15px;color:rgba(255,255,255,.86)}
+.heute>.szbuehne{border-radius:0}.szbuehne.frei{position:absolute;inset:0;aspect-ratio:auto;border-radius:0}
+.szs{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.szs span{position:absolute;left:0;top:0;z-index:1;max-width:92%;white-space:nowrap;font-size:14px;line-height:1.2;font-weight:640;color:#fff;padding:6px 12px;border-radius:99px;background:rgba(10,18,28,.66);border:1px solid rgba(255,255,255,.20);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);opacity:0}
+.szs .stark{font-size:15.5px;font-weight:700;background:linear-gradient(rgba(10,18,28,.74),rgba(10,18,28,.74)),var(--a);border-color:rgba(255,255,255,.34);box-shadow:0 6px 22px rgba(0,0,0,.35)}
+.szs .zahl{min-width:32px;text-align:center;font-size:17px;font-weight:740;padding:5px 9px}
+/* im Training groß genug für den Blick vom Kreis */
+.szruf{position:absolute;right:16px;bottom:12px;z-index:2;font-size:clamp(64px,22vw,104px);line-height:.95;font-weight:800;letter-spacing:-.04em;color:#fff;text-shadow:0 2px 18px rgba(0,0,0,.55);animation:szruf .35s ease-out}
+#w-b[data-sz]+.uhr.klein{left:auto;right:12px;width:78px}#w-b[data-sz]+.uhr.klein .gross{font-size:21px}
+.szruf.wort{font-size:clamp(44px,14vw,68px);letter-spacing:-.03em}.szruf.leise{font-size:22px;letter-spacing:0;font-weight:700;opacity:.92}
+@keyframes szruf{from{transform:scale(1.14);opacity:.35}to{transform:none;opacity:1}}
+.szmini{background:#143040}.zeile .szmini img{padding:0;object-fit:cover}@media(max-width:350px){.zeile .szmini{width:40px;height:40px}.zeile:has(.szmini){gap:9px}}
+.szblock{padding:12px 14px;border-radius:18px;background:var(--karte2);display:grid;gap:4px}.szblock.jetzt{box-shadow:inset 0 0 0 1.4px var(--a);background:var(--as)}
+.szwochen{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:6px}
+.szwochen button{min-height:44px;border-radius:14px;background:var(--spur);text-align:center;font-weight:660;font-size:15.5px;line-height:1.15;display:grid;place-content:center}
+.szwochen small{display:block;font-size:13px;font-weight:560;color:var(--leise)}
+.szwochen .war{background:var(--gruen-f);color:var(--gruen-t)}.szwochen .war small{color:inherit}
+.szwochen .jetzt{background:var(--a);color:#fff}.szwochen .jetzt small{color:#fff}
+
+/* ---------- Look „Studio“: dunkel wie ein Fotostudio, Licht in der Profilfarbe, Glas. Baut auf Dunkel auf. ---------- */
+:root[data-look=studio]{
+ --sa:#F0508E;--sa2:#FF8DB8;--sd:#1A0A12;--sl:240 80 142;--sk:120 156 255;
+ --tinte:#FBF7FA;--leise:#D0C9D4;--karte:linear-gradient(155deg,rgba(255,255,255,.125),rgba(255,255,255,.05) 46%,rgba(255,255,255,.07));--karte2:rgba(255,255,255,.07);--rand:rgba(255,255,255,.16);--linie:rgba(255,255,255,.14);--spur:rgba(255,255,255,.13);--as:rgba(255,255,255,.10);--fest:#232733;
+ --b1:#151925;--b2:#10131C;--b3:#0B0D13;--b4:#0F1219;--a:var(--sa);--a2:var(--sa2);--schleier:rgba(4,5,9,.66);
+}
+:root[data-look=studio][data-farbe=blau]{--sa:#4C8DF0;--sa2:#9CC4FF;--sd:#07121F;--sl:76 141 240;--sk:170 124 255}
+:root[data-look=studio][data-farbe=petrol]{--sa:#2FB3B0;--sa2:#8BE5E1;--sd:#041615;--sl:47 179 176;--sk:112 148 255}
+:root[data-look=studio][data-farbe=gruen]{--sa:#35B37A;--sa2:#8FE6BB;--sd:#04160D;--sl:53 179 122;--sk:92 164 255}
+:root[data-look=studio][data-farbe=apricot]{--sa:#F0883E;--sa2:#FFC196;--sd:#1C0D03;--sl:240 136 62;--sk:120 156 255}
+:root[data-look=studio][data-farbe=lila]{--sa:#9A7BF0;--sa2:#CBB8FF;--sd:#120A20;--sl:154 123 240;--sk:92 176 255}
+/* Hintergrund: drei weiche Lichter, ohne Farbkante */
+:root[data-look=studio] body::before,:root[data-look=studio] .ebene{background:radial-gradient(78% 34% at 4% 2%,rgb(var(--sl)/.30),transparent 74%),radial-gradient(70% 34% at 106% 36%,rgb(var(--sk)/.20),transparent 74%),radial-gradient(84% 32% at 40% 102%,rgb(var(--sl)/.17),transparent 74%),var(--muster) 50% 0/cover no-repeat,linear-gradient(180deg,var(--b1),var(--b3) 60%,var(--b4))}
+:root[data-look=studio] .ebene{background-attachment:scroll}
+:root[data-look=studio] :is(.karte,.kachel){box-shadow:inset 0 1px 0 rgba(255,255,255,.26),inset 0 -1px 0 rgba(255,255,255,.05),0 18px 38px -18px rgba(0,0,0,.72)}
+:root[data-look=studio] .karte .karte,:root[data-look=studio] :is(.wahl,.satz,.seg,.rund,.stand button,.gewicht button,.taste.zweit,.taste.ruhig){box-shadow:inset 0 1px 0 rgba(255,255,255,.20)}
+/* Hauptknopf leuchtet, die Schrift darauf ist dunkel */
+:root[data-look=studio] .taste:not(.zweit,.ruhig,.gefahr){background:linear-gradient(180deg,var(--sa2),var(--sa));color:var(--sd);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 12px 26px -10px rgb(var(--sl)/.66)}
+:root[data-look=studio] :is(#leiste,#laeuft){background:rgba(25,28,39,.91);color:var(--tinte);border:1px solid rgba(255,255,255,.14);-webkit-backdrop-filter:blur(24px) saturate(1.5);backdrop-filter:blur(24px) saturate(1.5);box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 14px 36px rgba(0,0,0,.55)}
+:root[data-look=studio] #leiste button[aria-current=page]{background:rgba(255,255,255,.09)}
+:root[data-look=studio] .seg button[aria-pressed=true]{background:rgba(255,255,255,.17);box-shadow:inset 0 1px 0 rgba(255,255,255,.26)}
+:root[data-look=studio] :is(.wahl[aria-pressed=true],.option[aria-pressed=true],.option.an){box-shadow:inset 0 0 0 1.6px var(--sa2),0 0 22px -6px rgb(var(--sl)/.62)}
+:root[data-look=studio] .blatt{background:linear-gradient(170deg,#232735,#151822 46%,#12151E);box-shadow:inset 0 1px 0 rgba(255,255,255,.24),0 -20px 60px rgba(0,0,0,.6)}
+:root[data-look=studio] .blatt .fuss{background:linear-gradient(transparent,#12151E 26%)}
+/* Bühne: Lichtkreis hinter der Figur, Lichtkante in Profilfarbe und Kühl */
+:root[data-look=studio] :is(.bild:not(.mitfoto),.buehne3,.willkommen .buehne,.figuren button){background:radial-gradient(58% 70% at 64% 42%,rgb(var(--sl)/.34),rgb(var(--sl)/.10) 52%,transparent 78%),radial-gradient(60% 13% at 58% 92%,rgba(255,255,255,.13),transparent 80%),linear-gradient(180deg,#1C202C,#0E1017 74%,#171A24)}
+:root[data-look=studio] .buehne3{box-shadow:inset 0 1px 0 rgba(255,255,255,.20),inset 0 0 0 1px rgba(255,255,255,.08),0 24px 46px -22px rgba(0,0,0,.8)}
+:root[data-look=studio] :is(.bild .figur,.buehne3 canvas:not(.szbuehne *)){filter:drop-shadow(-1.1px -.5px .6px color-mix(in srgb,var(--sa2) 78%,transparent)) drop-shadow(1.1px -.4px .7px rgba(198,216,255,.6))}
+:root[data-look=studio] .heute .bild .chip.sport{background:rgba(255,255,255,.13);color:#fff}
+:root[data-look=studio] .buehne3 :is(.seite,.ecke,.ecke2){background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.24)}
+:root[data-look=studio] .pausenleiste{background:rgba(255,255,255,.11);color:var(--tinte);box-shadow:inset 0 1px 0 rgba(255,255,255,.26),inset 0 0 0 1px rgba(255,255,255,.12)}:root[data-look=studio] .pausenleiste::before{background:rgb(var(--sl)/.46)}:root[data-look=studio] .pausenleiste button{background:rgba(10,12,18,.42)}
+:root[data-look=studio] .ring circle.wert{filter:drop-shadow(0 0 5px rgb(var(--sl)/.55))}
+:root[data-look=studio] .fort i.verlauf{background:linear-gradient(90deg,var(--sa),var(--sa2));box-shadow:0 0 12px rgb(var(--sl)/.55)}
+:root[data-look=studio] :is(.szwochen .jetzt,.wahl.ja,.steuer .rund.gross,.stoppfeld){background:linear-gradient(180deg,var(--sa2),var(--sa));color:var(--sd)}:root[data-look=studio] .szwochen .jetzt small{color:inherit}
+@media(prefers-reduced-transparency:reduce){:root[data-look=studio]{--karte:#1C202B;--karte2:#232734}:root[data-look=studio] :is(#leiste,#laeuft){background:#1A1D28;-webkit-backdrop-filter:none;backdrop-filter:none}}

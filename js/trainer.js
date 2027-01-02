@@ -44,7 +44,7 @@ F.akt.trAnsehen = async (el, id) => { const q = quelle(id); if (q.pid) return F.
 
 /* ---------- Antworten: entweder ins Profil auf diesem Gerät oder verschlüsselt ins Netz ---------- */
 const schreib = async (q, neu) => {
-  const t = F.jetzt(), voll = {}; ['komm', 'steig', 'termine', 'tausch', 'pausen', 'stufen'].forEach(k => { voll[k] = {}; Object.entries(neu[k] || {}).forEach(([i, x]) => { voll[k][i] = { ...x, z: t, ...(k === 'komm' || k === 'steig' ? {} : { tr: 1 }) }; }); });
+  const t = F.jetzt(), voll = {}; ['komm', 'steig', 'termine', 'tausch', 'pausen', 'stufen', 'schlenz'].forEach(k => { voll[k] = {}; Object.entries(neu[k] || {}).forEach(([i, x]) => { voll[k][i] = { ...x, z: t, ...(k === 'komm' || k === 'steig' ? {} : { tr: 1 }) }; }); });
   if (q.pid) { const S = q.pid === A.pid && !A.nur ? A.S : F.geraet.laden(q.pid); Object.assign(S, F.rueckEin(S, F.rueckSauber(voll))); F.planMerken(S); if (S === A.S) F.sichern(); else F.geraet.sichern(q.pid, S); daten[q.id] = { S, stand: '' }; }
   else {
     /* sofort zeigen, und zurück, wenn es nicht ankommt; auch in der offenen Trainer-Ansicht */

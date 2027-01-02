@@ -92,6 +92,7 @@ F.hinweise = (S, d, u = F.einheit(S, d)) => {
   if (hart && gemacht(S, g).some(e => e.rpe >= 7)) dazu('', 'Gestern war schon hart. Sind die Beine schwer, nimm es heute locker.');
   if (art(k) === 'rad' && [10, 11, 0, 1, 2].includes(F.datum(d).getMonth())) { const x = O && O.b && (u.o === 1 ? O.b : O.a), n = x && art(x[0]) !== 'rad' ? 'Option ' + (u.o === 1 ? 2 : 1) : 'einen Tausch'; dazu('', `Nur bei trockener Straße und Tageslicht. Glatt, nass oder dunkel? Dann nimm ${n}.`); }
   if (k === 'laufstufe' && u.x.grund) dazu('', u.x.grund);
+  if (art(k) === 'kraft' && d >= heute && F.termineAm(S, d).some(t => t.schlenz && !F.einheitenAm(S, d).some(e => e.k === 'schlenz'))) dazu('', (d === heute ? 'Heute' : 'An dem Tag') + ' ist auch Schlenztechnik dran. Mach sie vor der Kraft, dann bist du frisch.');
   dazu('', F.problem(S, k, andere(S.profil.plan === 'bein' ? 'Schienbein' : 'Rechte Schulter')));
   if (d === heute && alter) { let m = 0; for (let j = 1; j <= 7; j++) gemacht(S, F.plus(d, -j)).forEach(e => { if (e.art !== 'gehen') m += e.min || 0; }); if (m / 60 > alter) dazu('', `In den letzten 7 Tagen waren es ${Math.round(m / 60)} Stunden Sport. Ein freier Tag tut jetzt gut.`); }
   return H;
